@@ -462,64 +462,59 @@ fn parse_pdbqt_atom(line: &str, line_number: usize) -> Result<Atom, IoError> {
         });
     }
 
+    // A PDBQT is a fixed-column format, so every field below is a byte
+    // range. Slicing a `str` by byte range panics when the range cuts a
+    // multibyte character in half, which a single non-ASCII byte anywhere in
+    // the line is enough to arrange, so the ranges are taken with `get`:
+    // `None` is a parse error like any other, never a crash.
+    let field = |range: std::ops::Range<usize>, what: &str| -> Result<&str, IoError> {
+        line.get(range)
+            .map(str::trim)
+            .ok_or_else(|| IoError::Parse {
+                line: line_number,
+                message: format!("{what} is not where this record should have it: {line}"),
+            })
+    };
     // Parse atom serial number
-    let serial = line[6..11]
-        .trim()
-        .parse::<u32>()
-        .map_err(|_| IoError::Parse {
-            line: line_number,
-            message: format!("Invalid atom serial number: {}", &line[6..11]),
-        })?;
+    let serial_text = field(6..11, "the atom serial number")?;
+    let serial = serial_text.parse::<u32>().map_err(|_| IoError::Parse {
+        line: line_number,
+        message: format!("Invalid atom serial number: {serial_text}"),
+    })?;
 
     // Parse atom name
-    let name = line[12..16].trim().to_string();
+    let name = field(12..16, "the atom name")?.to_string();
 
     // Parse residue name
-    let residue_name = line[17..20].trim().to_string();
+    let residue_name = field(17..20, "the residue name")?.to_string();
 
     // Parse chain ID
-    let chain_id = line[21..22].trim().chars().next().unwrap_or('A');
+    let chain_id = field(21..22, "the chain id")?.chars().next().unwrap_or('A');
 
     // Parse residue number
-    let residue_num = line[22..26]
-        .trim()
-        .parse::<i32>()
-        .map_err(|_| IoError::Parse {
-            line: line_number,
-            message: format!("Invalid residue number: {}", &line[22..26]),
-        })?;
+    let residue_text = field(22..26, "the residue number")?;
+    let residue_num = residue_text.parse::<i32>().map_err(|_| IoError::Parse {
+        line: line_number,
+        message: format!("Invalid residue number: {residue_text}"),
+    })?;
 
     // Parse coordinates
-    let x = line[30..38]
-        .trim()
-        .parse::<f64>()
-        .map_err(|_| IoError::Parse {
+    let coordinate = |range: std::ops::Range<usize>, axis: char| -> Result<f64, IoError> {
+        let text = field(range, "a coordinate")?;
+        text.parse::<f64>().map_err(|_| IoError::Parse {
             line: line_number,
-            message: format!("Invalid x coordinate: {}", &line[30..38]),
-        })?;
-
-    let y = line[38..46]
-        .trim()
-        .parse::<f64>()
-        .map_err(|_| IoError::Parse {
-            line: line_number,
-            message: format!("Invalid y coordinate: {}", &line[38..46]),
-        })?;
-
-    let z = line[46..54]
-        .trim()
-        .parse::<f64>()
-        .map_err(|_| IoError::Parse {
-            line: line_number,
-            message: format!("Invalid z coordinate: {}", &line[46..54]),
-        })?;
-
-    // Parse partial charge (optional)
-    let charge = if line.len() >= 76 {
-        line[68..76].trim().parse::<f64>().unwrap_or(0.0)
-    } else {
-        0.0
+            message: format!("Invalid {axis} coordinate: {text}"),
+        })
     };
+    let x = coordinate(30..38, 'x')?;
+    let y = coordinate(38..46, 'y')?;
+    let z = coordinate(46..54, 'z')?;
+
+    // Parse partial charge (optional, and ignored when it is not a number)
+    let charge = field(68..76, "the partial charge")
+        .ok()
+        .and_then(|text| text.parse::<f64>().ok())
+        .unwrap_or(0.0);
 
     // Parse atom type: column 78 to the end of the line, as Vina reads it,
     // since some types (`CG0`) run past the two-column field.

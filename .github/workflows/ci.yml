@@ -39,6 +39,28 @@ jobs:
     - name: Run benchmarks
       run: cargo bench --verbose
 
+  # The tests only, on the other platforms the release builds binaries for.
+  # Formatting, clippy, the release-mode parity run and the benchmarks stay
+  # on Linux: they are platform-independent and the slowest steps here.
+  test-os:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Cache dependencies
+      uses: Swatinem/rust-cache@v2
+
+    - name: Run tests
+      run: cargo test --verbose
+
   security:
     name: Security
     runs-on: ubuntu-latest
