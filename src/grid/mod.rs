@@ -24,6 +24,56 @@ pub enum GridError {
 
     #[error("Parse error: {0}")]
     ParseError(String),
+
+    /// A box so large that its grids cannot be allocated. Without this check
+    /// the allocation itself fails, and a failed allocation aborts the
+    /// process rather than returning an error (Vina, which can catch
+    /// `std::bad_alloc`, prints "insufficient memory").
+    #[error(
+        "search box {size_x} x {size_y} x {size_z} Angstrom at {spacing} Angstrom spacing needs \
+         {points} grid points ({needed_gib:.1} GiB) per atom class, over the {budget_gib:.1} GiB \
+         limit; use a smaller --size or a larger --grid-spacing"
+    )]
+    TooLarge {
+        size_x: f64,
+        size_y: f64,
+        size_z: f64,
+        spacing: f64,
+        points: u128,
+        needed_gib: f64,
+        budget_gib: f64,
+    },
+}
+
+/// Bytes one grid's data may take: a quarter of the memory the system says
+/// is available, within a floor and a ceiling, since one grid is built per
+/// atom class in the ligand (typically five to ten).
+fn grid_byte_budget() -> u128 {
+    const FLOOR: u128 = 256 << 20; // 256 MiB
+    const CEILING: u128 = 8 << 30; // 8 GiB
+    let available = available_memory_bytes().unwrap_or(FLOOR * 8);
+    (available / 4).clamp(FLOOR, CEILING)
+}
+
+/// What the system reports as available memory, where that can be read
+/// without a dependency. `None` elsewhere, and the caller falls back.
+fn available_memory_bytes() -> Option<u128> {
+    #[cfg(target_os = "linux")]
+    {
+        let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let kib = meminfo
+            .lines()
+            .find(|l| l.starts_with("MemAvailable:"))?
+            .split_whitespace()
+            .nth(1)?
+            .parse::<u128>()
+            .ok()?;
+        Some(kib * 1024)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
 }
 
 /// A 3D grid for storing precomputed potentials
@@ -57,7 +107,19 @@ impl Grid {
             return Err(GridError::InvalidDimension(format!("{:?}", dimensions)));
         }
 
-        let total_points = dimensions.x * dimensions.y * dimensions.z;
+        // Multiplied with a check: three plausible-looking dimensions can
+        // still overflow, and a wrapped count would allocate a grid far too
+        // small for the indices computed from the dimensions.
+        let total_points = dimensions
+            .x
+            .checked_mul(dimensions.y)
+            .and_then(|n| n.checked_mul(dimensions.z))
+            .ok_or_else(|| {
+                GridError::InvalidDimension(format!(
+                    "{} x {} x {} grid points overflow",
+                    dimensions.x, dimensions.y, dimensions.z
+                ))
+            })?;
 
         Ok(Self {
             origin,
@@ -467,9 +529,42 @@ impl ReceptorGrids {
             )));
         }
 
+        if !box_size.iter().all(|s| s.is_finite() && *s > 0.0) {
+            return Err(GridError::InvalidDimension(format!(
+                "grid box dimensions must be greater than 0 Angstrom, got {}, {}, {}",
+                box_size.x, box_size.y, box_size.z
+            )));
+        }
+        if !center.iter().all(|c| c.is_finite()) {
+            return Err(GridError::InvalidDimension(format!(
+                "grid box center must be finite, got {}, {}, {}",
+                center.x, center.y, center.z
+            )));
+        }
+
         // As Vina: a whole number of cells spanning the box, centred on it.
-        let cells = (box_size + Vector3::repeat(2.0 * margin))
-            .map(|extent| ((extent / spacing).ceil() as usize).max(1));
+        let widened = box_size + Vector3::repeat(2.0 * margin);
+        // The cell counts are computed in f64 first: a box of 1e9 Angstrom
+        // overflows `usize` on the way to the allocation, and `as usize`
+        // saturates rather than wrapping, which would hide the overflow.
+        let cells = widened.map(|extent| (extent / spacing).ceil().max(1.0));
+        let points: u128 = cells.iter().map(|&n| n as u128 + 1).product();
+        let needed = points.saturating_mul(std::mem::size_of::<f64>() as u128);
+        let budget = grid_byte_budget();
+        if needed > budget {
+            const GIB: f64 = (1u64 << 30) as f64;
+            return Err(GridError::TooLarge {
+                size_x: box_size.x,
+                size_y: box_size.y,
+                size_z: box_size.z,
+                spacing,
+                points,
+                needed_gib: needed as f64 / GIB,
+                budget_gib: budget as f64 / GIB,
+            });
+        }
+
+        let cells = cells.map(|n| n as usize);
         let origin = center - cells.map(|n| n as f64 * spacing) * 0.5;
         let dimensions = cells.map(|n| n + 1);
         let template = Grid::new(origin, spacing, dimensions, AtomType::Carbon)?;
@@ -1070,5 +1165,86 @@ mod tests {
         )
         .unwrap();
         assert!(grids.is_none());
+    }
+
+    /// A box far too big to grid used to abort the process: the allocation
+    /// itself failed (1.2 TB for 2000 Angstrom at the default spacing), and
+    /// a failed allocation in Rust aborts rather than unwinding. The size is
+    /// checked before anything is allocated instead.
+    #[test]
+    fn test_huge_box_is_refused_not_allocated() {
+        let ff = VinaForceField::default();
+        let error = ReceptorGrids::new(
+            &receptor(),
+            &ff,
+            &Vector3::zeros(),
+            &Vector3::repeat(2000.0),
+            0.0,
+            0.375,
+        )
+        .expect_err("a 2000 Angstrom box cannot be gridded");
+        assert!(
+            matches!(error, GridError::TooLarge { .. }),
+            "expected TooLarge, got {error}"
+        );
+        // The message has to tell the user what to change.
+        let message = error.to_string();
+        assert!(message.contains("2000"), "{message}");
+        assert!(message.contains("--grid-spacing"), "{message}");
+
+        // The same box is gridable at a coarse enough spacing, so the limit
+        // is on the allocation and not on the box itself.
+        assert!(ReceptorGrids::new(
+            &receptor(),
+            &ff,
+            &Vector3::zeros(),
+            &Vector3::repeat(2000.0),
+            0.0,
+            30.0,
+        )
+        .is_ok());
+    }
+
+    /// Vina refuses a box with a side of zero or less ("Grid box dimensions
+    /// must be greater than 0 Angstrom"); rustdock used to build a
+    /// one-point grid and report a pose.
+    #[test]
+    fn test_degenerate_boxes_are_refused() {
+        let ff = VinaForceField::default();
+        for size in [
+            Vector3::zeros(),
+            Vector3::new(20.0, 0.0, 20.0),
+            Vector3::new(20.0, -20.0, 20.0),
+            Vector3::new(f64::NAN, 20.0, 20.0),
+            Vector3::new(f64::INFINITY, 20.0, 20.0),
+        ] {
+            let result = ReceptorGrids::new(&receptor(), &ff, &Vector3::zeros(), &size, 0.0, 0.375);
+            assert!(result.is_err(), "box {size:?} must be refused");
+        }
+        // ... and a centre that is not a number.
+        assert!(ReceptorGrids::new(
+            &receptor(),
+            &ff,
+            &Vector3::new(f64::NAN, 0.0, 0.0),
+            &Vector3::repeat(20.0),
+            0.0,
+            0.375,
+        )
+        .is_err());
+    }
+
+    /// Three dimensions that each fit in a `usize` can still overflow when
+    /// multiplied, which would allocate a grid smaller than its own indices.
+    #[test]
+    fn test_grid_point_count_overflow_is_an_error() {
+        let huge = usize::MAX / 3;
+        let error = Grid::new(
+            Vector3::zeros(),
+            0.375,
+            Vector3::new(huge, huge, huge),
+            AtomType::Carbon,
+        )
+        .expect_err("the point count overflows");
+        assert!(error.to_string().contains("overflow"), "{error}");
     }
 }

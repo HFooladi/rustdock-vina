@@ -348,6 +348,8 @@ fn main() -> Result<()> {
             let seed = seed.unwrap_or_else(|| rand::random::<u64>().max(1));
             info!("Seed: {seed}");
 
+            check_box(&center, &box_size)?;
+            warn_if_box_is_empty(&receptor_molecule, &center, &box_size);
             info!(
                 "Search box center: ({}, {}, {})",
                 center.x, center.y, center.z
@@ -925,6 +927,57 @@ fn load_flex(path: &Path, receptor: &Molecule) -> Result<FlexResidues> {
 
 /// Vina's `--autobox`: the box that holds `ligand` with 4 A to spare.
 ///
+/// Check the search box as Vina's `compute_vina_maps` does: every side must
+/// be greater than zero, and a volume over 27000 Angstrom^3 is warned about
+/// but allowed. A non-finite centre is rejected too, which Vina does not
+/// check because Boost refuses to parse one in the first place.
+fn check_box(center: &Vector3<f64>, size: &Vector3<f64>) -> Result<()> {
+    if !size.iter().all(|s| s.is_finite() && *s > 0.0) {
+        return Err(anyhow::anyhow!(
+            "Grid box dimensions must be greater than 0 Angstrom, got {}, {}, {}",
+            size.x,
+            size.y,
+            size.z
+        ));
+    }
+    if !center.iter().all(|c| c.is_finite()) {
+        return Err(anyhow::anyhow!(
+            "Grid box center must be finite, got {}, {}, {}",
+            center.x,
+            center.y,
+            center.z
+        ));
+    }
+    if size.x * size.y * size.z > 27e3 {
+        warn!("Search space volume is greater than 27000 Angstrom^3 (see Vina's FAQ)");
+    }
+    Ok(())
+}
+
+/// Warn when no receptor atom lies in or near the search box, so that a box
+/// put somewhere other than the binding site -- a centre in the wrong frame
+/// of reference, say -- is not silently docked against nothing. Vina does
+/// not check this, and it stays a warning: docking into empty space is a
+/// legitimate control.
+fn warn_if_box_is_empty(receptor: &Molecule, center: &Vector3<f64>, size: &Vector3<f64>) {
+    // The grids reach this far past the box, so an atom within it is still
+    // felt by the ligand.
+    const REACH: f64 = 8.0;
+    let half = size / 2.0 + Vector3::repeat(REACH);
+    let inside = receptor
+        .atoms
+        .iter()
+        .any(|atom| (0..3).all(|axis| (atom.coordinates[axis] - center[axis]).abs() <= half[axis]));
+    if !inside {
+        warn!(
+            "No receptor atom lies within {REACH} Angstrom of the search box at \
+             ({}, {}, {}); every pose will score about zero. Check --center against \
+             the receptor's coordinates.",
+            center.x, center.y, center.z
+        );
+    }
+}
+
 /// As `Vina::grid_dimensions_from_ligand`, the centre is the mean of every
 /// atom's coordinates -- hydrogens included -- and each side is the furthest
 /// atom from that centre along the axis, plus the padding, doubled and
@@ -1570,5 +1623,27 @@ score_only = false
             default_output(Path::new("lig.mol")),
             PathBuf::from("lig.mol_out.pdbqt")
         );
+    }
+
+    /// Vina's box checks: a side of zero or less is an error with its
+    /// wording, a volume over 27000 Angstrom^3 only a warning.
+    #[test]
+    fn test_check_box_rejects_degenerate_boxes() {
+        assert!(check_box(&Vector3::zeros(), &Vector3::repeat(20.0)).is_ok());
+        // Vina warns about this one but allows it.
+        assert!(check_box(&Vector3::zeros(), &Vector3::repeat(40.0)).is_ok());
+
+        for size in [
+            Vector3::zeros(),
+            Vector3::new(20.0, 0.0, 20.0),
+            Vector3::new(20.0, 20.0, -1.0),
+            Vector3::new(f64::NAN, 20.0, 20.0),
+        ] {
+            let error = check_box(&Vector3::zeros(), &size)
+                .expect_err("a degenerate box must be refused")
+                .to_string();
+            assert!(error.contains("must be greater than 0 Angstrom"), "{error}");
+        }
+        assert!(check_box(&Vector3::repeat(f64::NAN), &Vector3::repeat(20.0)).is_err());
     }
 }

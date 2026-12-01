@@ -30,6 +30,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Se` is read as sulfur, Vina's one type alias (`atom_equivalence_data`).
   Selenium occurs in real structures (selenomethionine) and was being typed
   as an unknown atom with carbon's radii.
+- A search box too large to grid is refused with a message naming the memory
+  it would need, instead of aborting the process. `--size 2000,2000,2000`
+  asked for 1.2 TB per atom class, and a failed allocation in Rust aborts
+  rather than returning an error, so rustdock died with
+  `memory allocation of 1214767763000 bytes failed` and dumped core. The cell
+  counts are now computed in `f64` and checked against a memory budget (a
+  quarter of what the system reports available, between 256 MiB and 8 GiB)
+  before anything is allocated; `Grid::new` also checks the point count for
+  overflow, which would have allocated a grid smaller than its own indices.
+- A box with a side of zero or less, or a non-finite side or centre, is an
+  error, as in Vina (`Grid box dimensions must be greater than 0 Angstrom`).
+  `--size 0,0,0` used to build a one-point grid and report a pose.
+- A search space over 27000 Angstrom^3 is warned about, as Vina warns.
 
 ### Added
 - `parse_receptor_pdbqt`, the rigid receptor's own grammar, as Vina's
@@ -38,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a ligand the wrong way round is now caught instead of silently docked.
 - The atom types `Si`, `At` and `W` (Vina's hydrated-ligand placeholder),
   which Vina accepts and rustdock used to reject.
+- A warning when no receptor atom lies within 8 Angstrom of the search box,
+  which catches a `--center` given in the wrong frame of reference: every
+  pose then scores about zero. It stays a warning, since docking into empty
+  space is a legitimate control.
 
 ### Changed
 - **Breaking:** `AtomType::from_pdbqt_string(&str) -> AtomType` is replaced
