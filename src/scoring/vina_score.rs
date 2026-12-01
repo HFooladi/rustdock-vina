@@ -10,10 +10,10 @@ use crate::molecule::Molecule;
 /// and the same pose produced by docking agree.
 ///
 /// ```no_run
-/// use rustdock_vina::{parse_pdbqt, VinaForceField, VinaScore};
+/// use rustdock_vina::{parse_pdbqt, parse_receptor_pdbqt, VinaForceField, VinaScore};
 ///
 /// # fn main() -> rustdock_vina::Result<()> {
-/// let receptor = parse_pdbqt("receptor.pdbqt")?;
+/// let receptor = parse_receptor_pdbqt("receptor.pdbqt")?;
 /// let ligand = parse_pdbqt("ligand.pdbqt")?;
 /// let forcefield = VinaForceField::default();
 ///

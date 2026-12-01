@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A malformed PDBQT is now refused instead of docked. rustdock used to read a
+  PDBQT record by record and ignore anything it did not recognise, so a file
+  that no program should accept still produced poses and an exit status of
+  zero: an **empty ligand file** docked to nine poses at 0.000 kcal/mol, and a
+  ligand missing its `ENDROOT`, missing an `ENDBRANCH`, carrying no torsion
+  tree at all, or holding no atoms docked as if nothing were wrong. Both
+  parsers now read a PDBQT as the grammar AutoDock Vina 1.2.7 reads
+  (`parse_pdbqt.cpp`): a ligand needs one `ROOT`...`ENDROOT` block, balanced
+  `BRANCH`/`ENDBRANCH` records, a `TORSDOF` line and at least one atom, and a
+  record that is unknown or in the wrong place is an error naming the line.
+  The messages follow Vina's, with the line number added.
+- An atom type rustdock does not know is an error, as in Vina, rather than a
+  silent fallback to carbon's radii. rustdock also matched type names
+  case-insensitively, so `CL`, `CA` and `ZN` were accepted where Vina
+  (`string_to_ad_type`) insists on `Cl`, `Ca` and `Zn`; matching exactly is
+  what keeps sodium (`Na`) apart from acceptor nitrogen (`NA`). Of the 713
+  CASF-2016 and PoseBusters complexes, the nine whose receptors contain `As`,
+  `B`, `Mo` or `Xe` are now refused -- exactly the nine Vina refuses -- and
+  the other 704 score unchanged.
+- `Se` is read as sulfur, Vina's one type alias (`atom_equivalence_data`).
+  Selenium occurs in real structures (selenomethionine) and was being typed
+  as an unknown atom with carbon's radii.
+
+### Added
+- `parse_receptor_pdbqt`, the rigid receptor's own grammar, as Vina's
+  `parse_pdbqt_rigid`: a flat list of atoms where `TER`, `END...` and
+  `REMARK` are ignored and a torsion tree is an error. Passing a receptor and
+  a ligand the wrong way round is now caught instead of silently docked.
+- The atom types `Si`, `At` and `W` (Vina's hydrated-ligand placeholder),
+  which Vina accepts and rustdock used to reject.
+
+### Changed
+- **Breaking:** `AtomType::from_pdbqt_string(&str) -> AtomType` is replaced
+  by `AtomType::parse(&str) -> Option<AtomType>`, which reports an unknown
+  type rather than returning `AtomType::Unknown`.
+- **Breaking:** `parse_pdbqt` now parses a *ligand* only. Use
+  `parse_receptor_pdbqt` for the rigid receptor.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added

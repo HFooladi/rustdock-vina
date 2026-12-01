@@ -501,18 +501,23 @@ mod tests {
     use super::*;
     use crate::forcefield::vina::VinaForceField;
     use crate::grid::GridSet;
-    use crate::io::parse_pdbqt;
+    use crate::io::{parse_pdbqt, parse_receptor_pdbqt};
     use rand::prelude::*;
     use rand::rngs::StdRng;
     use std::path::PathBuf;
 
     fn benchmark(name: &str) -> Molecule {
-        parse_pdbqt(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("benchmark_data")
-                .join(name),
-        )
-        .unwrap()
+        parse_pdbqt(benchmark_path(name)).unwrap()
+    }
+
+    fn benchmark_receptor(name: &str) -> Molecule {
+        parse_receptor_pdbqt(benchmark_path(name)).unwrap()
+    }
+
+    fn benchmark_path(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("benchmark_data")
+            .join(name)
     }
 
     /// The analytic state gradient must match finite differences on a real
@@ -521,7 +526,7 @@ mod tests {
     /// the parsed torsion tree is nested, which the torsion formula assumes.
     #[test]
     fn test_analytic_gradient_matches_finite_difference() {
-        let receptor = benchmark("receptor.pdbqt");
+        let receptor = benchmark_receptor("receptor.pdbqt");
         let ligand = benchmark("ligand.pdbqt");
         let ff = VinaForceField::default();
         let pairs = ligand.intramolecular_pairs();

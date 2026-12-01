@@ -3,7 +3,7 @@ use nalgebra::Vector3;
 use rustdock_vina::atom::AtomType;
 use rustdock_vina::forcefield::vina::VinaForceField;
 use rustdock_vina::grid::{Grid, GridSet};
-use rustdock_vina::io::parse_pdbqt;
+use rustdock_vina::io::{parse_pdbqt, parse_receptor_pdbqt};
 use std::path::PathBuf;
 
 fn bench_grid_creation(c: &mut Criterion) {
@@ -41,7 +41,7 @@ fn bench_grid_get_value(c: &mut Criterion) {
 /// atoms, a 20 A box plus margin at 0.375 A, as a real dock builds them.
 fn bench_gridset_build(c: &mut Criterion) {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("benchmark_data");
-    let receptor = parse_pdbqt(data.join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(data.join("receptor.pdbqt")).unwrap();
     let ligand = parse_pdbqt(data.join("ligand.pdbqt")).unwrap();
     let forcefield = VinaForceField::new();
     let center = ligand.center().unwrap();
