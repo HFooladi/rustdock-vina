@@ -29,6 +29,7 @@ anyhow = "1.0"     # Error handling for main binary
 criterion = "0.5"  # Benchmarking
 tempfile = "3.8"   # Temporary files for tests
 assert_approx_eq = "1.1"  # Float comparisons in tests
+proptest = "1"     # Property tests: the parsers must never panic
 
 [lib]
 name = "rustdock_vina"

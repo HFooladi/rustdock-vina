@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error, as in Vina (`Grid box dimensions must be greater than 0 Angstrom`).
   `--size 0,0,0` used to build a one-point grid and report a pose.
 - A search space over 27000 Angstrom^3 is warned about, as Vina warns.
+- A PDBQT carrying a non-ASCII byte no longer takes the process down. The
+  atom record is a fixed-column format, so each field is a byte range, and
+  slicing a `str` by byte range panics when the range cuts a multibyte
+  character in half -- `ATOM  1234é` aborted with
+  `end byte index 11 is not a char boundary` and dumped core. Each field is
+  now taken with `str::get`, and a range that does not land on a character
+  boundary is an ordinary parse error naming the field.
 
 ### Added
 - `parse_receptor_pdbqt`, the rigid receptor's own grammar, as Vina's
@@ -55,6 +62,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which catches a `--center` given in the wrong frame of reference: every
   pose then scores about zero. It stays a warning, since docking into empty
   space is a legitimate control.
+- `tests/parser_robustness.rs`: property tests (proptest, on stable, run by
+  every `cargo test`) asserting that the parsers answer rather than crash on
+  arbitrary bytes, arbitrary text, PDBQT keywords in a random order, an atom
+  record truncated at every length, and a multibyte character at every byte
+  offset of a record. Reverting the fix above makes two of them fail.
+- CI runs the test suite on macOS and Windows as well as Linux, the three
+  platforms the release builds binaries for. Its first Windows run found
+  that Git was rewriting the line endings of the `.pdbqt` fixtures on
+  checkout, which breaks the byte-for-byte round-trip test; a `.gitattributes`
+  now keeps molecular fixtures as committed. A test pins that a CRLF PDBQT
+  parses to the same molecule as the LF one, since a Windows user's files
+  will have CRLF.
 
 ### Changed
 - **Breaking:** `AtomType::from_pdbqt_string(&str) -> AtomType` is replaced
