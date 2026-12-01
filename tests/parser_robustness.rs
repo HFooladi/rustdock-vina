@@ -12,11 +12,12 @@
 //! CI on stable Rust with every `cargo test`.
 
 use proptest::prelude::*;
-use rustdock_vina::io::{parse_flex_pdbqt, parse_pdbqt};
+use rustdock_vina::io::{parse_flex_pdbqt, parse_pdbqt, parse_receptor_pdbqt};
 use std::io::Write;
 
-/// Write `bytes` to a file and read it back as a ligand and as a flex
-/// residue file. Returns nothing: the point is that it returns at all.
+/// Write `bytes` to a file and read it back as a ligand, as a rigid
+/// receptor and as a flex residue file -- the three grammars. Returns
+/// nothing: the point is that it returns at all.
 fn parse_every_way(bytes: &[u8]) {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("input.pdbqt");
@@ -25,6 +26,7 @@ fn parse_every_way(bytes: &[u8]) {
     file.sync_all().expect("sync");
 
     let _ = parse_pdbqt(&path);
+    let _ = parse_receptor_pdbqt(&path);
 
     // Flexible side chains are read against a receptor, so give them a
     // one-atom one; the bytes under test are the flex file.
@@ -34,7 +36,7 @@ fn parse_every_way(bytes: &[u8]) {
         "ATOM      1  N   TYR A  79      24.786   6.752  64.683  1.00  0.00    -0.343 N \n",
     )
     .expect("write receptor");
-    let receptor = parse_pdbqt(&rigid_path).expect("a one-atom receptor parses");
+    let receptor = parse_receptor_pdbqt(&rigid_path).expect("a one-atom receptor parses");
     let _ = parse_flex_pdbqt(&path, &receptor);
 }
 
