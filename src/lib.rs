@@ -9,10 +9,10 @@
 //! using the Vina force field:
 //!
 //! ```no_run
-//! use rustdock_vina::{parse_pdbqt, ForceField, Result, VinaForceField};
+//! use rustdock_vina::{parse_pdbqt, parse_receptor_pdbqt, ForceField, Result, VinaForceField};
 //!
 //! fn score_pose() -> Result<()> {
-//!     let receptor = parse_pdbqt("receptor.pdbqt")?;
+//!     let receptor = parse_receptor_pdbqt("receptor.pdbqt")?;
 //!     let ligand = parse_pdbqt("ligand.pdbqt")?;
 //!     let forcefield = VinaForceField::default();
 //!
@@ -72,7 +72,8 @@ pub use forcefield::vinardo::{VinardoForceField, VinardoParams};
 pub use forcefield::{ForceField, ForceFieldError};
 pub use grid::{Grid, GridError, GridSet};
 pub use io::{
-    parse_flex_pdbqt, parse_pdbqt, write_docking_results, write_pdbqt, write_pose, IoError,
+    parse_flex_pdbqt, parse_pdbqt, parse_receptor_pdbqt, write_docking_results, write_pdbqt,
+    write_pose, IoError,
 };
 pub use molecule::{Bond, FlexResidues, Molecule, MoleculeError, Torsion};
 pub use optimization::monte_carlo::{rmsd_bounds, MonteCarlo, MonteCarloParams};

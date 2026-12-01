@@ -1,7 +1,7 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use rustdock_vina::forcefield::vina::VinaForceField;
 use rustdock_vina::forcefield::ForceField;
-use rustdock_vina::io::parse_pdbqt;
+use rustdock_vina::io::{parse_pdbqt, parse_receptor_pdbqt};
 use std::path::PathBuf;
 
 fn test_data_dir() -> PathBuf {
@@ -11,7 +11,7 @@ fn test_data_dir() -> PathBuf {
 }
 
 fn bench_vina_scoring(c: &mut Criterion) {
-    let receptor = parse_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
     let ligand = parse_pdbqt(test_data_dir().join("ligand.pdbqt")).unwrap();
     let forcefield = VinaForceField::new();
 

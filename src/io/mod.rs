@@ -26,7 +26,85 @@ pub enum IoError {
     UnsupportedFormat(String),
 }
 
-/// Parse a PDBQT file into a Molecule
+/// Parse a rigid receptor PDBQT, as Vina's `parse_pdbqt_rigid`.
+///
+/// A receptor is a flat list of atoms: `TER`, `END…` and `REMARK` records
+/// are ignored, anything else is an error. In particular it has no
+/// `ROOT`/`BRANCH` tree, so passing a ligand here (or a receptor to
+/// [`parse_pdbqt`]) is caught rather than silently docked the wrong way
+/// round.
+pub fn parse_receptor_pdbqt<P: AsRef<Path>>(path: P) -> Result<Molecule, IoError> {
+    let file = File::open(path.as_ref())?;
+    let mut molecule = Molecule::new(
+        path.as_ref()
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("unknown"),
+    );
+    let mut tree = TreeBuilder::default();
+    let mut fragments = Fragments::default();
+
+    for (line_number, line) in BufReader::new(file).lines().enumerate() {
+        let line = line?;
+        let line_number = line_number + 1;
+
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        molecule.pdbqt_records.push(line.clone());
+
+        if line.starts_with("ATOM") || line.starts_with("HETATM") {
+            let atom = parse_pdbqt_atom(&line, line_number)?;
+            let serial = atom.serial;
+            let atom_idx = molecule.add_atom(atom);
+            tree.atom(atom_idx, serial, &mut fragments);
+        } else if line.starts_with("TER")
+            || line.starts_with("END")
+            || line.starts_with("REMARK")
+            || line.starts_with("WARNING")
+        {
+            // Ignored, as in Vina. `END` covers `ENDMDL` too.
+        } else if line.starts_with("MODEL") {
+            return Err(IoError::Parse {
+                line: line_number,
+                message: format!(
+                    "Unexpected multi-MODEL tag found in rigid receptor; \
+                     only one model can be used: {line}"
+                ),
+            });
+        } else {
+            return Err(IoError::Parse {
+                line: line_number,
+                message: format!("Unknown or inappropriate tag found in rigid receptor: {line}"),
+            });
+        }
+    }
+
+    if molecule.atoms.is_empty() {
+        return Err(IoError::InvalidFormat(format!(
+            "{}: no atoms in this receptor",
+            path.as_ref().display()
+        )));
+    }
+
+    // A rigid receptor is one body, so every pair of atoms is a candidate
+    // bond, exactly as before this grammar was split out of `parse_pdbqt`.
+    infer_bonds(&mut molecule, |a, b| fragments.rigid(a, b));
+    molecule.assign_xs_types();
+    (molecule.body_of, molecule.body_axis) = fragments.bodies(molecule.atoms.len());
+    molecule.is_rigid = true;
+
+    Ok(molecule)
+}
+
+/// Parse a ligand PDBQT file into a [`Molecule`], as Vina's
+/// `parse_pdbqt_ligand`.
+///
+/// The file must describe one ligand as a torsion tree: a single
+/// `ROOT`…`ENDROOT` block, balanced `BRANCH`/`ENDBRANCH` records, and a
+/// `TORSDOF` line. A record that is unknown or in the wrong place is an
+/// error, as in Vina — see [`parse_receptor_pdbqt`] for the receptor's own,
+/// flatter grammar.
 pub fn parse_pdbqt<P: AsRef<Path>>(path: P) -> Result<Molecule, IoError> {
     let file = File::open(path.as_ref())?;
     let reader = BufReader::new(file);
@@ -41,8 +119,21 @@ pub fn parse_pdbqt<P: AsRef<Path>>(path: P) -> Result<Molecule, IoError> {
     let mut tree = TreeBuilder::default();
     let mut fragments = Fragments::default();
 
-    // Track model number for multi-model files
-    let mut model_number = 1;
+    /// Where in the ligand's `ROOT`…`TORSDOF` structure the reader is, as
+    /// Vina's three parsing functions (`parse_pdbqt_root`,
+    /// `parse_pdbqt_root_aux`, `parse_pdbqt_aux`).
+    #[derive(PartialEq)]
+    enum Section {
+        /// Before `ROOT`: only `REMARK` and `WARNING` may appear.
+        BeforeRoot,
+        /// Inside `ROOT`…`ENDROOT`: atoms, and no branches yet.
+        Root,
+        /// After `ENDROOT`: branches and `TORSDOF`, no bare atoms.
+        AfterRoot,
+    }
+    let mut section = Section::BeforeRoot;
+    let mut torsdof = None;
+    let mut models = 0;
     let mut line_number = 0;
 
     for line in reader.lines() {
@@ -66,37 +157,93 @@ pub fn parse_pdbqt<P: AsRef<Path>>(path: P) -> Result<Molecule, IoError> {
             molecule.pdbqt_records.push(line.clone());
         }
 
-        // Parse based on record type
-        if line.starts_with("ATOM") || line.starts_with("HETATM") {
-            // Parse atom record
+        // An unknown or misplaced record is an error, not something to skip
+        // over: Vina reads a PDBQT as a grammar, and silently ignoring a
+        // record means docking something other than the file describes.
+        let unexpected = |line: &str| IoError::Parse {
+            line: line_number,
+            message: format!("Unknown or inappropriate tag found in ligand: {line}"),
+        };
+
+        if line.starts_with("REMARK") || line.starts_with("WARNING") {
+            // Ignored, as in Vina (WARNING works around an AutoDockTools bug).
+        } else if line.starts_with("MODEL") {
+            // Unlike Vina, which refuses a multi-model ligand outright and
+            // points at `vina_split`, rustdock reads the first model and
+            // stops there, so that it can read its own docking output back.
+            models += 1;
+            if models > 1 || section != Section::BeforeRoot {
+                return Err(unexpected(&line));
+            }
+        } else if line.starts_with("ENDMDL") {
+            // End of the first model: the rest of the file is other poses.
+            break;
+        } else if line.starts_with("ROOT") {
+            if section != Section::BeforeRoot {
+                return Err(unexpected(&line));
+            }
+            section = Section::Root;
+        } else if line.starts_with("ENDROOT") {
+            if section != Section::Root {
+                return Err(unexpected(&line));
+            }
+            section = Section::AfterRoot;
+        } else if line.starts_with("ATOM") || line.starts_with("HETATM") {
+            // Atoms belong to the ROOT or to an open BRANCH, never between
+            // them: Vina has nothing to attach a loose atom to.
+            if section == Section::BeforeRoot || (section == Section::AfterRoot && tree.is_closed())
+            {
+                return Err(unexpected(&line));
+            }
             let atom = parse_pdbqt_atom(&line, line_number)?;
             let serial = atom.serial;
             let atom_idx = molecule.add_atom(atom);
             tree.atom(atom_idx, serial, &mut fragments);
-        } else if line.starts_with("MODEL") {
-            // Start a new model
-            if model_number > 1 {
-                // Only use the first model for now
-                break;
-            }
-            model_number += 1;
-        } else if line.starts_with("ENDMDL") {
-            // End of a model
-            break;
-        } else if line.starts_with("BRANCH") {
-            tree.branch(&line, line_number, &mut fragments)?;
         } else if line.starts_with("ENDBRANCH") {
+            if section != Section::AfterRoot {
+                return Err(unexpected(&line));
+            }
             tree.end_branch(&line, line_number, &mut molecule, &mut fragments)?;
+        } else if line.starts_with("BRANCH") {
+            if section != Section::AfterRoot {
+                return Err(unexpected(&line));
+            }
+            tree.branch(&line, line_number, &mut fragments)?;
         } else if line.starts_with("TORSDOF") {
-            // Number of torsional degrees of freedom
-            // This is just informational, but we could use it to validate
-        } else if line.starts_with("REMARK") {
-            // Ignore remarks for now
-        } else if line.starts_with("ROOT") || line.starts_with("ENDROOT") {
-            // These mark the start and end of the rigid part of the ligand
+            if section != Section::AfterRoot || !tree.is_closed() {
+                return Err(unexpected(&line));
+            }
+            if torsdof.is_some() {
+                return Err(IoError::Parse {
+                    line: line_number,
+                    message: "TORSDOF keyword can be defined only once".to_string(),
+                });
+            }
+            torsdof = Some(line_number);
         } else {
-            // Unrecognized record type - ignore
+            return Err(unexpected(&line));
         }
+    }
+
+    // Vina's own end-of-ligand checks (`parse_pdbqt_ligand`), plus the open
+    // records a truncated file leaves behind.
+    let missing = |what: &str| {
+        Err(IoError::InvalidFormat(format!(
+            "{}: {what}",
+            path.as_ref().display()
+        )))
+    };
+    if !tree.is_closed() {
+        return missing("a BRANCH is never closed by an ENDBRANCH");
+    }
+    if section == Section::Root {
+        return missing("ROOT is never closed by an ENDROOT");
+    }
+    if molecule.atoms.is_empty() {
+        return missing("no atoms in this ligand");
+    }
+    if torsdof.is_none() {
+        return missing("missing TORSDOF keyword in this ligand");
     }
 
     // Always infer connectivity. BRANCH records only describe the rotatable
@@ -365,6 +512,12 @@ impl Default for TreeBuilder {
 }
 
 impl TreeBuilder {
+    /// Whether every BRANCH opened so far has been closed, so the reader is
+    /// in the ROOT's body rather than inside a branch.
+    fn is_closed(&self) -> bool {
+        self.open.is_empty()
+    }
+
     /// Record the atom just added at `index`.
     fn atom(&mut self, index: usize, serial: u32, fragments: &mut Fragments) {
         fragments.of.push(*self.fragment_stack.last().unwrap_or(&0));
@@ -520,7 +673,15 @@ fn parse_pdbqt_atom(line: &str, line_number: usize) -> Result<Atom, IoError> {
     // since some types (`CG0`) run past the two-column field.
     let atom_type_str = line.get(77..).unwrap_or("").trim();
 
-    let atom_type = AtomType::from_pdbqt_string(atom_type_str);
+    // Vina refuses a type it does not know rather than guessing: an atom it
+    // has no parameters for would otherwise be scored as something it is not.
+    let atom_type = AtomType::parse(atom_type_str).ok_or_else(|| IoError::Parse {
+        line: line_number,
+        message: format!(
+            "Atom type {atom_type_str} is not a valid AutoDock type \
+             (atom types are case-sensitive): {line}"
+        ),
+    })?;
 
     // Create atom
     let atom = Atom::new(
@@ -1023,7 +1184,7 @@ ATOM   1954  N   THR A 222      28.499   2.529  55.204  1.00  0.00    -0.341 N
         );
         std::fs::write(&flex_path, flex).unwrap();
         std::fs::write(&rigid_path, RIGID).unwrap();
-        parse_flex_pdbqt(&flex_path, &parse_pdbqt(&rigid_path).unwrap())
+        parse_flex_pdbqt(&flex_path, &parse_receptor_pdbqt(&rigid_path).unwrap())
     }
 
     /// Residues, torsions and the fixed atoms: each ROOT, and the first atom
@@ -1135,5 +1296,142 @@ ATOM   1954  N   THR A 222      28.499   2.529  55.204  1.00  0.00    -0.341 N
         let back = parse_pdbqt(&out).unwrap();
         assert_eq!(back.atoms.len(), ligand.atoms.len());
         assert_eq!(back.pdbqt_records, ligand.pdbqt_records);
+    }
+
+    /// A minimal two-atom ligand with one torsion, as Meeko writes one.
+    const LIGAND: &str = "\
+ROOT
+ATOM      1  C1  LIG L   1       5.000   4.000   2.000  1.00  0.00     0.000 C 
+ENDROOT
+BRANCH   1   2
+ATOM      2  O1  LIG L   1       6.400   4.000   2.000  1.00  0.00     0.000 OA
+ENDBRANCH   1   2
+TORSDOF 1
+";
+
+    fn parse_ligand_text(text: &str) -> Result<Molecule, IoError> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ligand.pdbqt");
+        std::fs::write(&path, text).unwrap();
+        parse_pdbqt(&path)
+    }
+
+    fn parse_receptor_text(text: &str) -> Result<Molecule, IoError> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("receptor.pdbqt");
+        std::fs::write(&path, text).unwrap();
+        parse_receptor_pdbqt(&path)
+    }
+
+    /// The fixture itself must parse, or the rejection tests below prove
+    /// nothing.
+    #[test]
+    fn test_minimal_ligand_parses() {
+        let ligand = parse_ligand_text(LIGAND).unwrap();
+        assert_eq!(ligand.atoms.len(), 2);
+        assert_eq!(ligand.torsions.len(), 1);
+    }
+
+    /// Every one of these files used to be docked as if it were valid,
+    /// silently: an empty file gave nine poses at 0.000 kcal/mol. Vina 1.2.7
+    /// refuses them all, and so must rustdock -- a result from a file this
+    /// broken is worse than no result.
+    #[test]
+    fn test_malformed_ligands_are_rejected() {
+        let cases: &[(&str, String)] = &[
+            // (what is wrong, the file)
+            ("empty file", String::new()),
+            ("only remarks", "REMARK nothing here\n".to_string()),
+            ("no atoms", "ROOT\nENDROOT\nTORSDOF 0\n".to_string()),
+            // `ROOT` alone, keeping `ENDROOT`, so the atoms have no body.
+            (
+                "no ROOT",
+                LIGAND.strip_prefix("ROOT\n").unwrap().to_string(),
+            ),
+            ("no ENDROOT", LIGAND.replace("ENDROOT\n", "")),
+            ("no ENDBRANCH", LIGAND.replace("ENDBRANCH   1   2\n", "")),
+            ("no BRANCH", LIGAND.replace("BRANCH   1   2\n", "")),
+            ("no TORSDOF", LIGAND.replace("TORSDOF 1\n", "")),
+            ("two TORSDOF", LIGAND.replace("TORSDOF 1\n", "TORSDOF 1\nTORSDOF 1\n")),
+            (
+                "no torsion tree at all",
+                LIGAND
+                    .lines()
+                    .filter(|l| l.starts_with("ATOM"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
+            (
+                "an unknown atom type",
+                LIGAND.replace("0.000 C \n", "0.000 Qq\n"),
+            ),
+            (
+                "an atom outside the tree",
+                LIGAND.replace(
+                    "TORSDOF 1\n",
+                    "ATOM      3  C2  LIG L   1       9.000   4.000   2.000  1.00  0.00     0.000 C \nTORSDOF 1\n",
+                ),
+            ),
+            (
+                "an unknown record",
+                LIGAND.replace("TORSDOF 1\n", "CONECT 1 2\nTORSDOF 1\n"),
+            ),
+            (
+                "a branch naming an atom that was never read",
+                LIGAND.replace("BRANCH   1   2\n", "BRANCH   9   2\n"),
+            ),
+        ];
+        for (what, text) in cases {
+            let result = parse_ligand_text(text);
+            assert!(
+                result.is_err(),
+                "a ligand with {what} must be rejected, got {} atoms",
+                result.map(|m| m.atoms.len()).unwrap_or(0)
+            );
+        }
+    }
+
+    /// Vina names the offending type and says that types are case-sensitive,
+    /// because `CL` for `Cl` is the usual mistake.
+    #[test]
+    fn test_unknown_atom_type_message_names_the_type() {
+        let text = LIGAND.replace("0.000 C \n", "0.000 CL\n");
+        let message = parse_ligand_text(&text).unwrap_err().to_string();
+        assert!(message.contains("CL"), "{message}");
+        assert!(message.contains("case-sensitive"), "{message}");
+    }
+
+    /// A receptor is a flat atom list: `TER` and `END` belong there, a
+    /// torsion tree does not. Passing the two files the wrong way round is
+    /// an easy mistake, and now a caught one.
+    #[test]
+    fn test_receptor_grammar() {
+        let receptor = parse_receptor_text(
+            "REMARK a receptor\nATOM    694  N   TYR A  79      24.786   6.752  64.683  1.00  0.00    -0.343 N \nTER \nEND\n",
+        )
+        .unwrap();
+        assert_eq!(receptor.atoms.len(), 1);
+        assert!(receptor.is_rigid);
+
+        for (what, text) in [
+            ("an empty receptor", ""),
+            ("a ligand as the receptor", LIGAND),
+            ("a multi-model receptor", "MODEL 1\nATOM    694  N   TYR A  79      24.786   6.752  64.683  1.00  0.00    -0.343 N \nENDMDL\n"),
+        ] {
+            assert!(
+                parse_receptor_text(text).is_err(),
+                "{what} must be rejected"
+            );
+        }
+    }
+
+    /// `Se` is Vina's one type alias, and selenium is common enough in real
+    /// structures (selenomethionine) that reading it as carbon would be a
+    /// quiet scoring error.
+    #[test]
+    fn test_selenium_is_sulfur() {
+        let text = LIGAND.replace("0.000 C \n", "0.000 Se\n");
+        let ligand = parse_ligand_text(&text).unwrap();
+        assert_eq!(ligand.atoms[0].atom_type, AtomType::Sulfur);
     }
 }
