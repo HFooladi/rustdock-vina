@@ -19,6 +19,8 @@ pub enum Element {
     Chlorine,
     Bromine,
     Iodine,
+    Silicon,
+    Astatine,
     Hydrogen,
     Metal,
     Dummy,
@@ -40,6 +42,8 @@ pub enum AtomType {
     Chlorine,   // Cl
     Bromine,    // Br
     Iodine,     // I
+    Silicon,    // Si
+    Astatine,   // At
 
     // Hydrogen types
     Hydrogen,  // H
@@ -73,6 +77,10 @@ pub enum AtomType {
     CarbonClosure(u8), // CG0-CG3
     ClosureDummy(u8),  // G0-G3
 
+    /// `W`, the placeholder AutoDock writes for a water of a hydrated
+    /// ligand. Vina knows the type and scores it with zero radius.
+    Water, // W
+
     // For atoms that don't match any of the above
     Unknown,
 }
@@ -94,6 +102,8 @@ impl AtomType {
             AtomType::Chlorine => 1.8,
             AtomType::Bromine => 2.0,
             AtomType::Iodine => 2.2,
+            AtomType::Silicon => 2.2,
+            AtomType::Astatine => 2.3,
             AtomType::Hydrogen => 1.0,
             AtomType::HydrogenD => 1.0,
             AtomType::Zinc => 1.2,    // Metal donor
@@ -112,7 +122,7 @@ impl AtomType {
             | AtomType::Uranium => 1.2,
             AtomType::ZincPseudo => 0.25,
             AtomType::CarbonClosure(_) => 1.9,
-            AtomType::ClosureDummy(_) => 0.0,
+            AtomType::ClosureDummy(_) | AtomType::Water => 0.0,
             AtomType::Unknown => 1.9, // Default to carbon radius
         }
     }
@@ -138,7 +148,9 @@ impl AtomType {
             AtomType::Iron => 1.25,
             AtomType::Chlorine => 0.99,
             AtomType::Bromine => 1.14,
-            AtomType::ZincPseudo => 0.0,
+            AtomType::Silicon => 1.11,
+            AtomType::Astatine => 1.44,
+            AtomType::ZincPseudo | AtomType::Water => 0.0,
             AtomType::Sodium
             | AtomType::Potassium
             | AtomType::Copper
@@ -151,55 +163,66 @@ impl AtomType {
         }
     }
 
-    /// Parse atom type from string representation in PDBQT format
-    pub fn from_pdbqt_string(s: &str) -> Self {
-        // Vina matches type names case-sensitively, which is what tells
-        // sodium (`Na`) from an acceptor nitrogen (`NA`). Its non-AD4 metals
-        // are matched exactly first; everything else stays case-insensitive.
-        match s.trim() {
-            "Na" => return AtomType::Sodium,
-            "K" => return AtomType::Potassium,
-            "Cu" => return AtomType::Copper,
-            "Ni" => return AtomType::Nickel,
-            "Co" => return AtomType::Cobalt,
-            "Cd" => return AtomType::Cadmium,
-            "Hg" => return AtomType::Mercury,
-            "U" => return AtomType::Uranium,
-            _ => {}
-        }
-        match s.trim().to_uppercase().as_str() {
-            "A" => AtomType::Carbon, // Aromatic carbon - same as aliphatic in Vina
+    /// The AutoDock type `s` names, or `None` if it is not one.
+    ///
+    /// Vina matches type names **case-sensitively** against its own table
+    /// (`string_to_ad_type` over `atom_kind_data`, atom_constants.h), which is
+    /// what tells sodium (`Na`) from an acceptor nitrogen (`NA`), and it
+    /// rejects anything else: `string_to_ad_type` returns `AD_TYPE_SIZE` and
+    /// `parse_pdbqt_atom_string` then throws "Atom type … is not a valid
+    /// AutoDock type". Two additions to the table:
+    ///
+    /// * `Se` is an alias for `S` (`atom_equivalence_data`);
+    /// * the nine metals AutoDock 4 has no parameters for
+    ///   (`non_ad_metal_names`) are accepted and all scored as `Met_D`.
+    ///
+    /// So `CL`, `NS` and `TZ` are *not* types, however plausible they look:
+    /// Vina wants `Cl`, and has no planar nitrogen or zinc pseudo-atom.
+    pub fn parse(s: &str) -> Option<AtomType> {
+        Some(match s.trim() {
+            // Metals AutoDock 4 does not parameterise, matched exactly.
+            "Na" => AtomType::Sodium,
+            "K" => AtomType::Potassium,
+            "Cu" => AtomType::Copper,
+            "Ni" => AtomType::Nickel,
+            "Co" => AtomType::Cobalt,
+            "Cd" => AtomType::Cadmium,
+            "Hg" => AtomType::Mercury,
+            "U" => AtomType::Uranium,
+            // Vina's own table, in its order.
             "C" => AtomType::Carbon,
+            "A" => AtomType::Carbon, // aromatic carbon: Vina's `C` under `xs`
             "N" => AtomType::Nitrogen,
-            "NA" => AtomType::NitrogenH, // Nitrogen H-bond acceptor
-            "NS" => AtomType::NitrogenH, // Nitrogen in planar system
             "O" => AtomType::Oxygen,
-            "OA" => AtomType::OxygenH, // Oxygen H-bond acceptor
-            "S" => AtomType::Sulfur,
-            "SA" => AtomType::SulfurH, // Sulfur H-bond acceptor
             "P" => AtomType::Phosphorus,
-            "F" => AtomType::Fluorine,
-            "CL" => AtomType::Chlorine,
-            "BR" => AtomType::Bromine,
-            "I" => AtomType::Iodine,
+            "S" | "Se" => AtomType::Sulfur, // `Se` is an alias for `S`
             "H" => AtomType::Hydrogen,
-            "HD" => AtomType::HydrogenD, // Hydrogen H-bond donor
-            "ZN" => AtomType::Zinc,
-            "CA" => AtomType::Calcium,
-            "MN" => AtomType::Manganese,
-            "MG" => AtomType::Magnesium,
-            "FE" => AtomType::Iron,
-            "TZ" => AtomType::ZincPseudo,
-            "CG0" => AtomType::CarbonClosure(0),
-            "CG1" => AtomType::CarbonClosure(1),
-            "CG2" => AtomType::CarbonClosure(2),
-            "CG3" => AtomType::CarbonClosure(3),
+            "F" => AtomType::Fluorine,
+            "I" => AtomType::Iodine,
+            "NA" => AtomType::NitrogenH, // nitrogen H-bond acceptor
+            "OA" => AtomType::OxygenH,   // oxygen H-bond acceptor
+            "SA" => AtomType::SulfurH,   // sulfur H-bond acceptor
+            "HD" => AtomType::HydrogenD, // polar hydrogen, H-bond donor
+            "Mg" => AtomType::Magnesium,
+            "Mn" => AtomType::Manganese,
+            "Zn" => AtomType::Zinc,
+            "Ca" => AtomType::Calcium,
+            "Fe" => AtomType::Iron,
+            "Cl" => AtomType::Chlorine,
+            "Br" => AtomType::Bromine,
+            "Si" => AtomType::Silicon,
+            "At" => AtomType::Astatine,
             "G0" => AtomType::ClosureDummy(0),
             "G1" => AtomType::ClosureDummy(1),
             "G2" => AtomType::ClosureDummy(2),
             "G3" => AtomType::ClosureDummy(3),
-            _ => AtomType::Unknown,
-        }
+            "CG0" => AtomType::CarbonClosure(0),
+            "CG1" => AtomType::CarbonClosure(1),
+            "CG2" => AtomType::CarbonClosure(2),
+            "CG3" => AtomType::CarbonClosure(3),
+            "W" => AtomType::Water,
+            _ => return None,
+        })
     }
 
     /// Whether this element can be hydrophobic at all under Vina's `xs` typing.
@@ -284,7 +307,10 @@ impl AtomType {
             AtomType::Bromine => Element::Bromine,
             AtomType::Iodine => Element::Iodine,
             AtomType::Hydrogen | AtomType::HydrogenD => Element::Hydrogen,
-            AtomType::ClosureDummy(_) => Element::Dummy,
+            AtomType::Silicon => Element::Silicon,
+            AtomType::Astatine => Element::Astatine,
+            // Vina's `W` is a dummy element, like the closure placeholders.
+            AtomType::ClosureDummy(_) | AtomType::Water => Element::Dummy,
             AtomType::Unknown => Element::Unknown,
             // Every metal, named or generic, is `EL_TYPE_Met` to Vina.
             _ => Element::Metal,
@@ -363,6 +389,9 @@ impl AtomType {
             AtomType::Cadmium => "Cd",
             AtomType::Mercury => "Hg",
             AtomType::Uranium => "U",
+            AtomType::Silicon => "Si",
+            AtomType::Astatine => "At",
+            AtomType::Water => "W",
             AtomType::ZincPseudo => "TZ",
             AtomType::CarbonClosure(n) => ["CG0", "CG1", "CG2", "CG3"][(n & 3) as usize],
             AtomType::ClosureDummy(n) => ["G0", "G1", "G2", "G3"][(n & 3) as usize],
@@ -497,22 +526,57 @@ mod tests {
     }
 
     #[test]
-    fn test_atom_type_from_pdbqt_string() {
-        assert_eq!(AtomType::from_pdbqt_string("C"), AtomType::Carbon);
-        assert_eq!(AtomType::from_pdbqt_string("NA"), AtomType::NitrogenH);
-        assert_eq!(AtomType::from_pdbqt_string("OA"), AtomType::OxygenH);
-        assert_eq!(AtomType::from_pdbqt_string("HD"), AtomType::HydrogenD);
-        assert_eq!(AtomType::from_pdbqt_string("TZ"), AtomType::ZincPseudo);
-        assert_eq!(AtomType::from_pdbqt_string("UNKNOWN"), AtomType::Unknown);
+    fn test_atom_type_parse() {
+        assert_eq!(AtomType::parse("C"), Some(AtomType::Carbon));
+        assert_eq!(AtomType::parse("NA"), Some(AtomType::NitrogenH));
+        assert_eq!(AtomType::parse("OA"), Some(AtomType::OxygenH));
+        assert_eq!(AtomType::parse("HD"), Some(AtomType::HydrogenD));
+        assert_eq!(AtomType::parse("UNKNOWN"), None);
+    }
+
+    /// Vina's `string_to_ad_type` compares names case-sensitively, and its
+    /// table has no `TZ` or `NS`, so neither is a type however familiar it
+    /// looks. Getting this wrong would type sodium as acceptor nitrogen.
+    #[test]
+    fn test_atom_type_parse_is_case_sensitive_and_closed() {
+        assert_eq!(AtomType::parse("Na"), Some(AtomType::Sodium));
+        assert_eq!(AtomType::parse("NA"), Some(AtomType::NitrogenH));
+        assert_eq!(AtomType::parse("Cl"), Some(AtomType::Chlorine));
+        assert_eq!(AtomType::parse("Ca"), Some(AtomType::Calcium));
+        for rejected in [
+            "CL", "BR", "ZN", "CA", "MN", "MG", "FE", "c", "TZ", "NS", "", "X",
+        ] {
+            assert_eq!(AtomType::parse(rejected), None, "{rejected} is not a type");
+        }
+    }
+
+    /// `Se` is the one alias in Vina's table (`atom_equivalence_data`), and
+    /// `Si`, `At` and `W` are types rustdock used to reject.
+    #[test]
+    fn test_atom_type_parse_aliases_and_rare_types() {
+        assert_eq!(AtomType::parse("Se"), Some(AtomType::Sulfur));
+        assert_eq!(AtomType::parse("Se").unwrap().radius(), 2.0);
+        assert_eq!(AtomType::parse("Si"), Some(AtomType::Silicon));
+        assert_eq!(AtomType::parse("At"), Some(AtomType::Astatine));
+        assert_eq!(AtomType::parse("W"), Some(AtomType::Water));
+        assert_eq!(AtomType::Silicon.radius(), 2.2);
+        assert_eq!(AtomType::Astatine.radius(), 2.3);
+        assert_eq!(AtomType::Water.radius(), 0.0);
+        assert_eq!(AtomType::Silicon.element(), Element::Silicon);
+        assert_eq!(AtomType::Water.element(), Element::Dummy);
+        // Every metal AutoDock 4 has no parameters for is accepted.
+        for metal in ["Cu", "Fe", "Na", "K", "Hg", "Co", "U", "Cd", "Ni"] {
+            assert!(
+                AtomType::parse(metal).is_some_and(|t| t.is_metal()),
+                "{metal} is a metal"
+            );
+        }
     }
 
     #[test]
     fn test_closure_types() {
-        assert_eq!(
-            AtomType::from_pdbqt_string("CG2"),
-            AtomType::CarbonClosure(2)
-        );
-        assert_eq!(AtomType::from_pdbqt_string("G3"), AtomType::ClosureDummy(3));
+        assert_eq!(AtomType::parse("CG2"), Some(AtomType::CarbonClosure(2)));
+        assert_eq!(AtomType::parse("G3"), Some(AtomType::ClosureDummy(3)));
         assert_eq!(AtomType::CarbonClosure(1).to_pdbqt_string(), "CG1");
         assert_eq!(AtomType::ClosureDummy(0).to_pdbqt_string(), "G0");
         assert!(AtomType::CarbonClosure(0).is_heteroatom());
@@ -533,14 +597,14 @@ mod tests {
     fn test_metal_names_are_case_sensitive() {
         // Open Babel writes sodium as `Na`; upper-casing it made it an
         // acceptor nitrogen. Vina matches type names exactly.
-        assert_eq!(AtomType::from_pdbqt_string("Na"), AtomType::Sodium);
-        assert_eq!(AtomType::from_pdbqt_string("NA"), AtomType::NitrogenH);
-        assert_eq!(AtomType::from_pdbqt_string("K"), AtomType::Potassium);
-        assert_eq!(AtomType::from_pdbqt_string("Cu"), AtomType::Copper);
-        assert_eq!(AtomType::from_pdbqt_string("Ca"), AtomType::Calcium);
+        assert_eq!(AtomType::parse("Na"), Some(AtomType::Sodium));
+        assert_eq!(AtomType::parse("NA"), Some(AtomType::NitrogenH));
+        assert_eq!(AtomType::parse("K"), Some(AtomType::Potassium));
+        assert_eq!(AtomType::parse("Cu"), Some(AtomType::Copper));
+        assert_eq!(AtomType::parse("Ca"), Some(AtomType::Calcium));
         for metal in [AtomType::Sodium, AtomType::Copper, AtomType::Zinc] {
             assert!(metal.is_metal());
-            assert_eq!(AtomType::from_pdbqt_string(metal.to_pdbqt_string()), metal);
+            assert_eq!(AtomType::parse(metal.to_pdbqt_string()), Some(metal));
         }
     }
 

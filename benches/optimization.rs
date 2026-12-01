@@ -1,7 +1,7 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use nalgebra::Vector3;
 use rustdock_vina::forcefield::vina::VinaForceField;
-use rustdock_vina::io::parse_pdbqt;
+use rustdock_vina::io::{parse_pdbqt, parse_receptor_pdbqt};
 use rustdock_vina::optimization::monte_carlo::{MonteCarlo, MonteCarloParams};
 use rustdock_vina::optimization::Optimizer;
 use std::path::PathBuf;
@@ -13,7 +13,7 @@ fn test_data_dir() -> PathBuf {
 }
 
 fn bench_monte_carlo(c: &mut Criterion) {
-    let receptor = parse_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
     let ligand = parse_pdbqt(test_data_dir().join("ligand.pdbqt")).unwrap();
     let forcefield = VinaForceField::new();
 

@@ -149,6 +149,13 @@ complexes. Single-seed reports (seed 42) with every complex are also in
   AutoDock4 and warns when selected.
 - **PDBQT is the only input format.** There is no preparation step, so
   prepare inputs with Meeko, ADFR or MGLTools.
+- **Inputs are checked as strictly as Vina checks them.** A ligand must be a
+  single `ROOT`...`ENDROOT` block with balanced `BRANCH`/`ENDBRANCH` records
+  and a `TORSDOF` line; a receptor must be a flat list of atoms. An atom type
+  outside AutoDock's own table -- `As`, `B`, `Mo` and `Xe` among them -- is an
+  error, and type names are case-sensitive (`Cl`, not `CL`), because a type
+  Vina has no parameters for cannot be scored as something else. Delete such
+  atoms from the receptor if they are not part of the site.
 - **Not every Vina option is implemented.** A config file or command line
   may set any option listed below; `--randomize_only`, `--maps` and the
   `--weight_*` overrides are not supported, and are reported rather than

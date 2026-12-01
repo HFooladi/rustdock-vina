@@ -4,7 +4,7 @@ use nalgebra::Vector3;
 use rustdock_vina::forcefield::vina::VinaForceField;
 use rustdock_vina::forcefield::ForceField;
 use rustdock_vina::grid::GridSet;
-use rustdock_vina::io::{parse_pdbqt, write_docking_results};
+use rustdock_vina::io::{parse_pdbqt, parse_receptor_pdbqt, write_docking_results};
 use rustdock_vina::optimization::monte_carlo::{MonteCarlo, MonteCarloParams};
 use rustdock_vina::optimization::Optimizer;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ fn test_data_dir() -> PathBuf {
 #[test]
 fn test_parse_receptor_pdbqt() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor PDBQT");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor PDBQT");
 
     assert!(!receptor.atoms.is_empty(), "Receptor should have atoms");
     assert!(
@@ -52,7 +52,7 @@ fn test_vina_scoring_basic() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
     let ligand_path = test_data_dir().join("ligand.pdbqt");
 
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor");
     let ligand = parse_pdbqt(&ligand_path).expect("Failed to parse ligand");
 
     // Calculate energy between all atom pairs
@@ -79,7 +79,7 @@ fn test_monte_carlo_optimization() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
     let ligand_path = test_data_dir().join("ligand.pdbqt");
 
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor");
     let ligand = parse_pdbqt(&ligand_path).expect("Failed to parse ligand");
 
     let forcefield = VinaForceField::default();
@@ -115,7 +115,7 @@ fn test_generate_multiple_poses() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
     let ligand_path = test_data_dir().join("ligand.pdbqt");
 
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor");
     let ligand = parse_pdbqt(&ligand_path).expect("Failed to parse ligand");
 
     let forcefield = VinaForceField::default();
@@ -177,7 +177,7 @@ fn test_write_docking_results() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
     let ligand_path = test_data_dir().join("ligand.pdbqt");
 
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor");
     let ligand = parse_pdbqt(&ligand_path).expect("Failed to parse ligand");
 
     let forcefield = VinaForceField::default();
@@ -223,7 +223,7 @@ fn test_forcefield_individual_terms() {
     let receptor_path = test_data_dir().join("receptor.pdbqt");
     let ligand_path = test_data_dir().join("ligand.pdbqt");
 
-    let receptor = parse_pdbqt(&receptor_path).expect("Failed to parse receptor");
+    let receptor = parse_receptor_pdbqt(&receptor_path).expect("Failed to parse receptor");
     let ligand = parse_pdbqt(&ligand_path).expect("Failed to parse ligand");
 
     // Test individual energy terms
@@ -259,7 +259,7 @@ fn test_forcefield_individual_terms() {
 
 #[test]
 fn test_monte_carlo_seed_is_deterministic() {
-    let receptor = parse_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
     let ligand = parse_pdbqt(test_data_dir().join("ligand.pdbqt")).unwrap();
     let forcefield = VinaForceField::default();
 
@@ -296,7 +296,7 @@ fn test_monte_carlo_seed_is_deterministic() {
 
 #[test]
 fn test_generate_poses_seed_is_deterministic() {
-    let receptor = parse_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
     let ligand = parse_pdbqt(test_data_dir().join("ligand.pdbqt")).unwrap();
     let forcefield = VinaForceField::default();
 
@@ -330,7 +330,7 @@ fn test_generate_poses_seed_is_deterministic() {
 /// dock of each on its own gives, and share the receptor's grids.
 #[test]
 fn test_shared_target_matches_single_docks() {
-    let receptor = parse_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
+    let receptor = parse_receptor_pdbqt(test_data_dir().join("receptor.pdbqt")).unwrap();
     let ligands = [
         parse_pdbqt(test_data_dir().join("ligand.pdbqt")).unwrap(),
         parse_pdbqt(test_data_dir().join("ligand_meeko.pdbqt")).unwrap(),
@@ -401,7 +401,7 @@ fn benchmark_data_dir() -> PathBuf {
 #[test]
 fn test_1iep_crystal_pose_scores_close_to_vina() {
     let receptor =
-        parse_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
+        parse_receptor_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
     let ligand = parse_pdbqt(benchmark_data_dir().join("ligand.pdbqt")).expect("parse ligand");
     let forcefield = VinaForceField::default();
 
@@ -456,7 +456,7 @@ fn test_ligand_connectivity_is_inferred() {
 #[test]
 fn test_polar_carbons_are_typed_non_hydrophobic() {
     let receptor =
-        parse_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
+        parse_receptor_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
 
     let carbons = receptor
         .atoms
@@ -481,7 +481,7 @@ fn test_polar_carbons_are_typed_non_hydrophobic() {
 #[test]
 fn test_no_donors_without_polar_hydrogens() {
     let receptor =
-        parse_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
+        parse_receptor_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
 
     assert!(
         !receptor.atoms.iter().any(|a| a.atom_type.is_hydrogen()),
@@ -506,7 +506,7 @@ fn test_no_donors_without_polar_hydrogens() {
 #[test]
 fn test_1iep_grid_energy_matches_pairwise() {
     let receptor =
-        parse_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
+        parse_receptor_pdbqt(benchmark_data_dir().join("receptor.pdbqt")).expect("parse receptor");
     let ligand = parse_pdbqt(benchmark_data_dir().join("ligand.pdbqt")).expect("parse ligand");
     let forcefield = VinaForceField::default();
 
