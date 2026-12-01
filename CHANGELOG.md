@@ -23,7 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   record truncated at every length, and a multibyte character at every byte
   offset of a record. Reverting the fix above makes two of them fail.
 - CI runs the test suite on macOS and Windows as well as Linux, the three
-  platforms the release builds binaries for.
+  platforms the release builds binaries for. Its first Windows run found
+  that Git was rewriting the line endings of the `.pdbqt` fixtures on
+  checkout, which breaks the byte-for-byte round-trip test; a `.gitattributes`
+  now keeps molecular fixtures as committed. A test pins that a CRLF PDBQT
+  parses to the same molecule as the LF one, since a Windows user's files
+  will have CRLF.
 
 ## [0.4.0] - 2026-11-23
 

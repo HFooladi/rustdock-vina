@@ -1,0 +1,8 @@
+# Molecular fixtures are reference data, compared byte for byte by the
+# round-trip and parity tests. Git must not rewrite their line endings when
+# checking them out, or those tests fail on Windows -- which is how this file
+# came to exist.
+*.pdbqt -text
+*.pdb   -text
+*.sdf   -text
+*.tsv   -text

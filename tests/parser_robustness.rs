@@ -126,3 +126,34 @@ fn a_multibyte_character_in_the_serial_number_is_a_parse_error() {
         "the error should name the field, got {message}"
     );
 }
+
+/// A PDBQT written on Windows has CRLF line endings, and a user on Windows
+/// is a user rustdock ships a binary for. `BufRead::lines` strips the `\r`
+/// with the `\n`, so such a file parses to exactly the same molecule --
+/// pinned here because the parsers match records with `starts_with`, where a
+/// stray `\r` would quietly turn `ROOT` into an unknown record.
+#[test]
+fn crlf_line_endings_parse_the_same_as_lf() {
+    let dir = tempfile::tempdir().unwrap();
+    let lf_text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/test_data/ligand.pdbqt"),
+    )
+    .unwrap();
+
+    let lf = dir.path().join("lf.pdbqt");
+    let crlf = dir.path().join("crlf.pdbqt");
+    std::fs::write(&lf, lf_text.replace("\r\n", "\n")).unwrap();
+    std::fs::write(&crlf, lf_text.replace("\r\n", "\n").replace('\n', "\r\n")).unwrap();
+
+    let from_lf = parse_pdbqt(&lf).expect("the LF ligand parses");
+    let from_crlf = parse_pdbqt(&crlf).expect("the CRLF ligand parses");
+
+    assert_eq!(from_lf.atoms.len(), from_crlf.atoms.len());
+    assert_eq!(from_lf.torsions.len(), from_crlf.torsions.len());
+    assert_eq!(from_lf.pdbqt_records, from_crlf.pdbqt_records);
+    for (a, b) in from_lf.atoms.iter().zip(&from_crlf.atoms) {
+        assert_eq!(a.atom_type, b.atom_type);
+        assert_eq!(a.coordinates, b.coordinates);
+        assert_eq!(a.name, b.name);
+    }
+}
