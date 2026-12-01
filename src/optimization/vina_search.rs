@@ -1229,23 +1229,28 @@ fn normalized_angle(a: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::forcefield::vina::VinaForceField;
-    use crate::io::parse_pdbqt;
+    use crate::io::{parse_pdbqt, parse_receptor_pdbqt};
     use std::path::PathBuf;
 
+    fn path(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("benchmark_data")
+            .join(name)
+    }
+
     fn data(name: &str) -> Molecule {
-        parse_pdbqt(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("benchmark_data")
-                .join(name),
-        )
-        .unwrap()
+        parse_pdbqt(path(name)).unwrap()
+    }
+
+    fn receptor_data(name: &str) -> Molecule {
+        parse_receptor_pdbqt(path(name)).unwrap()
     }
 
     /// The analytic [`Conf`] gradient must match finite differences along
     /// each tangent direction, for both fields, on a flexible ligand.
     #[test]
     fn test_conf_gradient_matches_finite_difference() {
-        let receptor = data("receptor.pdbqt");
+        let receptor = receptor_data("receptor.pdbqt");
         let ligand = data("ligand.pdbqt");
         let center = ligand.center().unwrap();
         check_conf_gradient(&receptor, &ligand, None, center, Vector3::repeat(20.0), 6);
@@ -1256,7 +1261,7 @@ mod tests {
     #[test]
     fn test_flex_conf_gradient_matches_finite_difference() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/parity_data/5SAK_ZRY");
-        let receptor = parse_pdbqt(dir.join("flex_rigid.pdbqt")).unwrap();
+        let receptor = parse_receptor_pdbqt(dir.join("flex_rigid.pdbqt")).unwrap();
         let ligand = parse_pdbqt(dir.join("ligand_xtal.pdbqt")).unwrap();
         let flex = crate::io::parse_flex_pdbqt(dir.join("flex.pdbqt"), &receptor).unwrap();
         let center = ligand.center().unwrap();

@@ -10,7 +10,7 @@ use nalgebra::Vector3;
 use rustdock_vina::forcefield::vina::VinaForceField;
 use rustdock_vina::forcefield::vinardo::VinardoForceField;
 use rustdock_vina::forcefield::ForceField;
-use rustdock_vina::io::{parse_flex_pdbqt, parse_pdbqt};
+use rustdock_vina::io::{parse_flex_pdbqt, parse_pdbqt, parse_receptor_pdbqt};
 use rustdock_vina::optimization::monte_carlo::{MonteCarlo, MonteCarloParams};
 use rustdock_vina::scoring::{score_pose, score_pose_with_flex};
 use rustdock_vina::{ligand_internal_energy, rmsd_bounds, FlexResidues, Molecule};
@@ -70,9 +70,15 @@ impl Complex {
         parse_pdbqt(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     }
 
+    /// A rigid receptor, which has its own grammar (no torsion tree).
+    fn load_receptor(&self, file: &str) -> Molecule {
+        let path = data_dir().join(self.code()).join(file);
+        parse_receptor_pdbqt(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
     /// The rigid receptor and flexible side chains.
     fn load_flex(&self) -> (Molecule, FlexResidues) {
-        let rigid = self.load("flex_rigid.pdbqt");
+        let rigid = self.load_receptor("flex_rigid.pdbqt");
         let path = data_dir().join(self.code()).join("flex.pdbqt");
         let flex =
             parse_flex_pdbqt(&path, &rigid).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -112,7 +118,7 @@ fn check_scores(forcefield: &dyn ForceField, ligand: &str, prefix: &str) {
     assert!(complexes.len() >= 15, "golden.tsv has too few complexes");
     let mut failures = Vec::new();
     for complex in &complexes {
-        let receptor = complex.load("receptor.pdbqt");
+        let receptor = complex.load_receptor("receptor.pdbqt");
         let pose = complex.load(ligand);
         let score = score_pose(&pose, &receptor, forcefield).expect("score");
         for (name, ours) in [
@@ -229,7 +235,7 @@ fn docking_finds_crystal_pose() {
 
     let mut failures = Vec::new();
     for complex in &docked {
-        let receptor = complex.load("receptor.pdbqt");
+        let receptor = complex.load_receptor("receptor.pdbqt");
         let ligand = complex.load("ligand_start.pdbqt");
         let crystal = complex.load("ligand_xtal.pdbqt");
         let target = optimizer
@@ -508,7 +514,7 @@ fn local_only_improves_a_pose_without_moving_it() {
     let forcefield = VinaForceField::default();
     let optimizer = MonteCarlo::new();
     for complex in golden().iter().filter(|c| !c.flexible()) {
-        let receptor = complex.load("receptor.pdbqt");
+        let receptor = complex.load_receptor("receptor.pdbqt");
         let crystal = complex.load("ligand_xtal.pdbqt");
         let target = optimizer
             .target(

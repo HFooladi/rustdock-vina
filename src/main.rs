@@ -8,7 +8,9 @@ use rayon::prelude::*;
 use rustdock_vina::forcefield::{
     ad4::AD4ForceField, vina::VinaForceField, vinardo::VinardoForceField, ForceField,
 };
-use rustdock_vina::io::{parse_flex_pdbqt, parse_pdbqt, write_docking_results, write_pose};
+use rustdock_vina::io::{
+    parse_flex_pdbqt, parse_pdbqt, parse_receptor_pdbqt, write_docking_results, write_pose,
+};
 use rustdock_vina::optimization::monte_carlo::{MonteCarlo, MonteCarloParams, Target};
 use rustdock_vina::optimization::DockingResult;
 use rustdock_vina::scoring::{ligand_internal_energy, score_pose_with_flex};
@@ -269,7 +271,7 @@ fn main() -> Result<()> {
 
             // Parse receptor
             info!("Loading receptor: {}", receptor.display());
-            let receptor_molecule = parse_pdbqt(&receptor).with_context(|| {
+            let receptor_molecule = parse_receptor_pdbqt(&receptor).with_context(|| {
                 format!("Failed to parse receptor file: {}", receptor.display())
             })?;
 
@@ -513,7 +515,7 @@ fn main() -> Result<()> {
 
             // Parse receptor
             info!("Loading receptor: {}", receptor.display());
-            let receptor_molecule = parse_pdbqt(&receptor).with_context(|| {
+            let receptor_molecule = parse_receptor_pdbqt(&receptor).with_context(|| {
                 format!("Failed to parse receptor file: {}", receptor.display())
             })?;
 
@@ -1562,7 +1564,7 @@ score_only = false
         let data = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests")
             .join("test_data");
-        let receptor = parse_pdbqt(data.join("receptor.pdbqt")).unwrap();
+        let receptor = parse_receptor_pdbqt(data.join("receptor.pdbqt")).unwrap();
         let ligand = parse_pdbqt(data.join("ligand.pdbqt")).unwrap();
         let forcefield = VinaForceField::default();
         let lines = score_lines(&ligand, &receptor, None, &forcefield).unwrap();
