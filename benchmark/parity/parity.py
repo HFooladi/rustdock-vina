@@ -51,6 +51,44 @@ SEED = 42  # RDKit conformer seed, and the docking seed of the main reports
 BOX_PADDING = 10.0  # Angstroms added to the crystal ligand's extent per axis
 SUCCESS_RMSD = 2.0
 
+# AutoDock's atom types: everything `string_to_ad_type` knows
+# (atom_constants.h), plus its one alias `Se` -> `S` and the metals AutoDock 4
+# has no parameters for but Vina still accepts (`non_ad_metal_names`).
+AD_ATOM_TYPES = frozenset("""
+C A N O P S H F I NA OA SA HD Mg Mn Zn Ca Fe Cl Br Si At
+G0 G1 G2 G3 CG0 CG1 CG2 CG3 W Se Cu Na K Hg Co U Cd Ni
+""".split())
+
+
+def foreign_atom_types(pdbqt: Path) -> set[str]:
+    """Atom types in `pdbqt` that AutoDock has no parameters for.
+
+    A receptor holding one of these cannot be docked by either program:
+    Vina 1.2.7 refuses the file ("Atom type Mo is not a valid AutoDock type")
+    and so does rustdock. Such a complex says nothing about either docking
+    engine, so it is left out of the comparison and listed instead -- but it
+    has to be found from the input, since an engine that scored it anyway
+    would be reporting numbers for an atom it has no parameters for.
+    """
+    if not pdbqt.exists():
+        return set()
+    types = set()
+    for line in pdbqt.read_text(errors="replace").splitlines():
+        if line.startswith(("ATOM  ", "HETATM")) and len(line) >= 78:
+            types.add(line[77:].strip())
+    return {t for t in types if t and t not in AD_ATOM_TYPES}
+
+
+def undockable(work: Path, codes) -> dict[str, str]:
+    """Which of `codes` neither engine can read, and why."""
+    out = {}
+    for code in codes:
+        foreign = foreign_atom_types(work / code / "receptor.pdbqt")
+        if foreign:
+            out[code] = ("receptor contains atom types AutoDock has no "
+                         f"parameters for: {', '.join(sorted(foreign))}")
+    return out
+
 MK_PREPARE_RECEPTOR = HERE / ".venv" / "bin" / "mk_prepare_receptor.py"
 # Flexible residues: up to this many, whose side chains have a heavy atom
 # within FLEX_CONTACT of the crystal ligand's heavy atoms, closest first.
@@ -511,6 +549,7 @@ def run(args: argparse.Namespace) -> None:
             f"{c}\t{by_code[c][args.seeds[0]]['prep_error']}\n" for c in skipped))
         print(f"{len(skipped)} complexes without flexible residues, left out")
         codes = [c for c in codes if c not in skipped]
+    record_provenance(args.work)
     for seed in args.seeds:
         frame = pd.DataFrame([by_code[code][seed] for code in codes])
         frame.to_csv(args.work / f"results{tag(seed)}.csv", index=False)
@@ -559,7 +598,63 @@ def fmt(value, digits=2) -> str:
     return str(value)
 
 
+def record_provenance(work: Path) -> None:
+    """Note which rustdock produced a run, next to its results.
+
+    A report is read long after the run, and the per-complex numbers belong to
+    one build: #27's intra-pair fix, for instance, shifts the search
+    trajectory, so the same complex and seed can give a different pose after
+    it. Without this the only clue is the file date.
+    """
+    def run(*cmd: str) -> str:
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True,
+                                  cwd=REPO).stdout.strip()
+        except OSError:
+            return "unknown"
+    (work / "provenance.json").write_text(json.dumps({
+        "dated": time.strftime("%Y-%m-%d"),
+        "commit": run("git", "rev-parse", "--short", "HEAD"),
+        "describe": run("git", "describe", "--tags", "--always", "--dirty"),
+        "rustdock": run(str(RUSTDOCK), "--version"),
+        "vina": run(str(VINA), "--version").splitlines()[0] if VINA.exists() else "unknown",
+    }, indent=1) + "\n")
+
+
+def provenance_line(work: Path) -> list[str]:
+    """One sentence naming the build a run's numbers come from."""
+    path = work / "provenance.json"
+    if not path.exists():
+        return []
+    p = json.loads(path.read_text())
+    line = (f"Docked on {p['dated']} with rustdock at commit `{p['commit']}`"
+            + (f" ({p['describe']})" if p.get("describe") else "")
+            + (f" against {p['vina']}" if p.get("vina", "unknown") != "unknown" else "")
+            + ".")
+    if p.get("note"):
+        line += " " + p["note"]
+    return [line, ""]
+
+
+def comparable(frame: pd.DataFrame, args: argparse.Namespace) -> tuple[pd.DataFrame, dict[str, str]]:
+    """`frame` without the complexes neither engine can read, and those.
+
+    Keeping them would compare an engine that refuses the file against one
+    that does not, which is a fact about the file rather than about either
+    search.
+    """
+    codes = frame["code"] if "code" in frame else frame.index
+    left_out = undockable(args.work, list(codes))
+    if not left_out:
+        return frame, {}
+    (args.work / "undockable.tsv").write_text(
+        "".join(f"{code}\t{why}\n" for code, why in sorted(left_out.items())))
+    keep = ~pd.Series(list(codes), index=frame.index).isin(left_out)
+    return frame[keep], left_out
+
+
 def write_report(frame: pd.DataFrame, args: argparse.Namespace) -> None:
+    frame, left_out = comparable(frame, args)
     vina, rust = summarize(frame, "vina"), summarize(frame, "rustdock")
     def gap(key: str) -> str:
         cols = {f"rustdock_xtal_{key}", f"vina_xtal_{key}"}
@@ -583,6 +678,15 @@ def write_report(frame: pd.DataFrame, args: argparse.Namespace) -> None:
         f"{args.cpu} CPUs. Success = top pose within {SUCCESS_RMSD:g} A heavy-atom "
         "RMSD (symmetry-aware) of the crystal ligand.",
         "",
+        *provenance_line(args.work),
+        *([f"{len(left_out)} complexes are left out of every number here: "
+           + ", ".join(f"`{code}` ({why.split(': ')[-1]})"
+                       for code, why in sorted(left_out.items()))
+           + ". Their prepared receptor holds an atom type AutoDock has no "
+           "parameters for, so Vina 1.2.7 refuses the file and so does "
+           "rustdock; scoring such an atom as something else would be the "
+           "only way to report a result for them.", ""]
+          if left_out else []),
         *([FLEX_PROTOCOL, ""] if args.flex else []),
         "| | AutoDock Vina | rustdock-vina |",
         "|---|---|---|",
@@ -678,7 +782,8 @@ def write_seed_report(args: argparse.Namespace) -> None:
     """
     from scipy import stats
 
-    frames = {seed: pd.read_csv(args.work / f"results{tag(seed)}.csv").set_index("code")
+    frames = {seed: comparable(pd.read_csv(args.work / f"results{tag(seed)}.csv"),
+                               args)[0].set_index("code")
               for seed in args.seeds}
     codes = frames[args.seeds[0]].index
     n, k = len(codes), len(args.seeds)
@@ -715,6 +820,7 @@ def write_seed_report(args: argparse.Namespace) -> None:
         f"otherwise the protocol of the single-seed report. Rates are over all {n} "
         "complexes, as mean ± standard deviation over the seeds.",
         "",
+        *provenance_line(args.work),
         *([FLEX_PROTOCOL, ""] if args.flex else []),
         "| | AutoDock Vina | rustdock-vina |",
         "|---|---|---|",

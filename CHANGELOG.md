@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `VALIDATION.md`: what has been checked about rustdock and how -- scoring
+  exactness, five-seed docking parity, DUDE-Z screening, reproducibility,
+  input handling, the deliberate deviations from Vina, and what is *not*
+  validated. Reproduction commands included.
+- The parity harness records which build produced a run
+  (`provenance.json`, printed in each report), because the per-complex rows
+  belong to one build: #27's intra-pair fix shifts search trajectories, so
+  the same complex and seed can give a different pose after it.
+
+### Fixed
+- The benchmark reports left the nine complexes neither engine can read
+  (receptors containing `As`, `B`, `Mo` or `Xe`) in the denominators while
+  only rustdock reported results for them, by typing those atoms as carbon.
+  Six of rustdock's published top-1 successes came from such complexes. They
+  are now excluded from every number and named in each report
+  (`foreign_atom_types` in `parity.py` finds them from the input, not from a
+  run), and all four single-seed tables plus the README have been
+  regenerated: CASF-2016 top-1 reads 154/280 Vina vs 147/280 rustdock where
+  it read 154/285 vs 150/285. The five-seed paired statistics, which are the
+  headline claim, were already computed over complexes both engines docked
+  and are unchanged.
+
 ### Fixed
 - A malformed PDBQT is now refused instead of docked. rustdock used to read a
   PDBQT record by record and ignore anything it did not recognise, so a file

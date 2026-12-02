@@ -1,22 +1,26 @@
 # Docking parity: rustdock-vina vs AutoDock Vina 1.2.7 (vina scoring)
 
-PoseBusters benchmark set (428 complexes). Identical inputs for both: Meeko-prepared ligand from an RDKit conformer, Open Babel receptor, box = crystal ligand extent + 10 A, exhaustiveness 8, 9 modes, seed 42, 16 CPUs. Success = top pose within 2 A heavy-atom RMSD (symmetry-aware) of the crystal ligand.
+PoseBusters benchmark set (424 complexes). Identical inputs for both: Meeko-prepared ligand from an RDKit conformer, Open Babel receptor, box = crystal ligand extent + 10 A, exhaustiveness 8, 9 modes, seed 42, 16 CPUs. Success = top pose within 2 A heavy-atom RMSD (symmetry-aware) of the crystal ligand.
+
+Docked on 2026-10-31 with rustdock at commit `9d76d73` (9d76d73, between v0.3.0 and v0.4.0) against AutoDock Vina 1.2.7. That build predates v0.4.0, so the per-complex rows below do not match today's binary: #27's intra-pair fix shifts the search trajectory. On a 120-complex sample re-docked with v0.5.0, top-1 success moves +1.7 pp on each set and about 5% of complexes change outcome in one direction or the other -- inside the seed-to-seed spread reported here, but the aggregate claim is what carries over, not the individual rows.
+
+4 complexes are left out of every number here: `7B2C_TP7` (Xe), `7D6O_MTE` (Mo), `7Q27_8KC` (B), `7WY1_D0L` (Mo). Their prepared receptor holds an atom type AutoDock has no parameters for, so Vina 1.2.7 refuses the file and so does rustdock; scoring such an atom as something else would be the only way to report a result for them.
 
 | | AutoDock Vina | rustdock-vina |
 |---|---|---|
-| Docked without error | 424/428 | 428/428 |
-| Top-1 success (< 2 A) | 236/428 | 242/428 |
-| Any-mode success (< 2 A) | 341/428 | 336/428 |
+| Docked without error | 424/424 | 424/424 |
+| Top-1 success (< 2 A) | 236/424 | 239/424 |
+| Any-mode success (< 2 A) | 341/424 | 333/424 |
 | Median top-1 RMSD (A) | 1.77 | 1.73 |
-| Top-1 PoseBusters-valid | 397/428 | 405/428 |
-| Median wall time (s) | 4.9 | 4.5 |
+| Top-1 PoseBusters-valid | 397/424 | 401/424 |
+| Median wall time (s) | 5.0 | 4.5 |
 
 Crystal-pose rescoring, rustdock minus Vina:
 
 - intermolecular energy (scoring function alone): median -0.00, median |diff| 0.00, max |diff| 0.02 kcal/mol
 - affinity (with torsional normalization): median -0.00, median |diff| 0.00, max |diff| 0.01 kcal/mol
 
-Output round trip: Vina read rustdock's top pose from its output file in 424/428 complexes; its score differs from rustdock's reported affinity by median 0.004, max 0.019 kcal/mol.
+Output round trip: Vina read rustdock's top pose from its output file in 424/424 complexes; its score differs from rustdock's reported affinity by median 0.004, max 0.019 kcal/mol.
 
 | Code | Heavy | Rot | Vina RMSD | Rust RMSD | Vina best | Rust best | Vina aff | Rust aff | Xtal inter Vina | Xtal inter Rust | Vina PB | Rust PB | Vina s | Rust s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -79,7 +83,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 424/428
 | 7AS1_21G | 29 | 4 | 0.70 | 0.72 | 0.70 | 0.72 | -10.94 | -11.00 | -12.35 | -12.34 | yes | yes | 5.7 | 5.8 |
 | 7AVI_S2Q | 27 | 9 | 0.51 | 0.54 | 0.51 | 0.54 | -8.62 | -8.66 | -11.31 | -11.31 | yes | yes | 5.0 | 5.3 |
 | 7B0E_C2E | 46 | 8 | 6.49 | 7.16 | 5.64 | 5.62 | -5.65 | -6.29 | -9.76 | -9.76 | yes | yes | 48.5 | 34.3 |
-| 7B2C_TP7 | 21 | 15 | - | 0.49 | - | 0.49 | - | -7.14 | - | -11.07 | - | yes | 0.0 | 7.2 |
 | 7B94_ANP | 31 | 15 | 1.85 | 1.85 | 1.85 | 1.85 | -9.58 | -9.57 | -14.17 | -14.19 | yes | yes | 14.1 | 12.0 |
 | 7BA0_T5H | 55 | 14 | 2.29 | 2.28 | 2.29 | 2.28 | -6.52 | -6.39 | -16.14 | -16.14 | yes | yes | 108.6 | 75.9 |
 | 7BCP_GCO | 13 | 10 | 1.99 | 2.00 | 1.56 | 1.56 | -6.65 | -6.65 | -9.14 | -9.15 | yes | yes | 3.0 | 1.8 |
@@ -105,7 +108,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 424/428
 | 7CUO_PHB | 10 | 2 | 0.42 | 3.32 | 0.42 | 0.38 | -7.02 | -7.05 | -7.39 | -7.39 | yes | yes | 1.1 | 0.6 |
 | 7D0P_1VU | 52 | 30 | 6.48 | 6.44 | 2.78 | 2.60 | -8.80 | -8.26 | -19.06 | -19.05 | yes | yes | 114.5 | 95.3 |
 | 7D5C_GV6 | 31 | 15 | 0.74 | 0.75 | 0.74 | 0.75 | -10.07 | -10.11 | -15.46 | -15.46 | yes | yes | 11.5 | 10.7 |
-| 7D6O_MTE | 24 | 8 | - | 1.89 | - | 1.89 | - | -7.69 | - | -7.53 | - | yes | 0.0 | 6.0 |
 | 7D8Q_GZF | 28 | 13 | 6.04 | 5.97 | 4.89 | 3.82 | -6.95 | -6.92 | -6.97 | -6.98 | yes | yes | 9.5 | 9.1 |
 | 7D9L_GSF | 22 | 12 | 6.25 | 6.24 | 1.97 | 2.06 | -5.73 | -5.71 | -7.52 | -7.53 | yes | yes | 7.0 | 5.9 |
 | 7DIN_MPO | 13 | 5 | 4.77 | 4.66 | 4.76 | 4.64 | -4.49 | -4.56 | -2.58 | -2.59 | yes | yes | 2.1 | 1.3 |
@@ -250,7 +252,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 424/428
 | 7PUV_84Z | 24 | 6 | 2.07 | 2.06 | 2.07 | 2.06 | -8.60 | -8.59 | -9.27 | -9.28 | yes | yes | 3.4 | 3.0 |
 | 7Q19_DSM | 20 | 5 | 4.08 | 4.08 | 0.97 | 1.00 | -6.18 | -6.33 | -8.68 | -8.68 | yes | yes | 6.2 | 3.1 |
 | 7Q25_8J9 | 33 | 16 | 8.28 | 8.29 | 7.94 | 8.06 | -8.52 | -8.47 | -15.38 | -15.39 | yes | yes | 21.8 | 12.3 |
-| 7Q27_8KC | 35 | 15 | - | 8.41 | - | 6.81 | - | -9.01 | - | -16.13 | - | yes | 0.0 | 14.4 |
 | 7Q2B_M6H | 12 | 2 | 1.42 | 1.54 | 1.25 | 0.91 | -7.09 | -7.19 | -7.26 | -7.27 | yes | yes | 1.4 | 0.9 |
 | 7Q5I_I0F | 27 | 11 | 1.80 | 1.70 | 1.43 | 1.70 | -9.27 | -9.22 | -14.10 | -14.10 | no | no | 6.0 | 5.5 |
 | 7QE4_NGA | 15 | 7 | 2.53 | 2.52 | 2.36 | 2.36 | -4.35 | -4.38 | -5.53 | -5.53 | yes | yes | 2.2 | 1.5 |
@@ -360,7 +361,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 424/428
 | 7WQQ_5Z6 | 27 | 4 | 0.45 | 0.47 | 0.45 | 0.47 | -12.82 | -12.80 | -17.25 | -17.26 | yes | yes | 4.1 | 3.7 |
 | 7WUX_6OI | 17 | 12 | 5.23 | 5.63 | 3.18 | 2.86 | -5.74 | -5.99 | -8.51 | -8.52 | no | yes | 4.4 | 3.4 |
 | 7WUY_76N | 30 | 7 | 2.12 | 2.12 | 2.12 | 1.12 | -9.41 | -9.43 | -13.02 | -13.03 | yes | yes | 4.9 | 4.9 |
-| 7WY1_D0L | 26 | 12 | - | 1.13 | - | 1.13 | - | -8.98 | - | -12.28 | - | yes | 0.0 | 6.6 |
 | 7X5N_5M5 | 30 | 9 | 0.83 | 0.85 | 0.83 | 0.85 | -11.11 | -11.13 | -14.99 | -15.00 | yes | yes | 7.0 | 7.4 |
 | 7X9K_8OG | 24 | 8 | 6.26 | 6.26 | 0.82 | 2.52 | -8.25 | -8.35 | -12.21 | -12.22 | yes | yes | 4.9 | 5.1 |
 | 7XBV_APC | 31 | 15 | 4.83 | 2.93 | 1.40 | 2.93 | -7.52 | -8.14 | -11.06 | -11.06 | yes | yes | 12.2 | 12.4 |
@@ -448,17 +448,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 424/428
 | 8HFN_XGC | 24 | 9 | 7.86 | 7.83 | 1.54 | 2.56 | -8.06 | -8.09 | -10.59 | -10.59 | yes | yes | 5.8 | 4.5 |
 | 8HO0_3ZI | 22 | 2 | 6.71 | 6.71 | 1.22 | 1.23 | -9.73 | -9.73 | -11.80 | -11.81 | yes | yes | 2.9 | 3.1 |
 | 8SLG_G5A | 27 | 10 | 1.53 | 1.51 | 1.53 | 1.51 | -10.61 | -10.58 | -14.20 | -14.19 | yes | yes | 7.6 | 7.2 |
-
-## Errors
-
-- `7B2C_TP7` vina_error: PDBQT parsing error: Atom type Xe is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM      1 XE   UNL     4     -15.408  10.179  53.240  0.00  0.00    +0.000 Xe
-- `7D6O_MTE` vina_error: PDBQT parsing error: Atom type Mo is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM      1 MO   UNL     1      65.162  25.480  32.582  0.00  0.00    +0.000 Mo
-- `7Q27_8KC` vina_error: PDBQT parsing error: Atom type B is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM      1  B   BO3 A 710     -28.577 -14.637  38.852  0.00  0.00    +0.000 B
-- `7WY1_D0L` vina_error: PDBQT parsing error: Atom type Mo is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM   3707 MO   UNK A 399      15.615 -12.952 -11.459  0.00  0.00    +0.000 Mo
 
 ## PoseBusters failures (top pose)
 
