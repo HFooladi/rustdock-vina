@@ -389,6 +389,28 @@ cargo doc --no-deps --document-private-items
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
+## Citation
+
+If you use rustdock-vina in your research, please cite it using the metadata in
+[CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{rustdock_vina,
+  author  = {Fooladi, Hosein},
+  title   = {rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking},
+  year    = {2026},
+  version = {0.5.0},
+  url     = {https://github.com/HFooladi/rustdock-vina}
+}
+```
+
+Or in text format:
+
+> Fooladi, H. (2026). rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking (Version 0.5.0). https://github.com/HFooladi/rustdock-vina
+
+Every release is archived on Zenodo, which gives it a DOI. Please also cite
+AutoDock Vina itself (see [Acknowledgments](#acknowledgments)).
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
@@ -400,4 +422,5 @@ Contributions are welcome! Please read the [Contributing Guidelines](CONTRIBUTIN
 ## Acknowledgments
 
 - [AutoDock Vina](https://vina.scripps.edu/) developers for the original implementation
-- Trott, O., & Olson, A. J. (2010). AutoDock Vina: improving the speed and accuracy of docking with a new scoring function, efficient optimization, and multithreading. *Journal of Computational Chemistry*, 31(2), 455-461.
+- Trott, O., & Olson, A. J. (2010). AutoDock Vina: improving the speed and accuracy of docking with a new scoring function, efficient optimization, and multithreading. *Journal of Computational Chemistry*, 31(2), 455-461. https://doi.org/10.1002/jcc.21334
+- Eberhardt, J., Santos-Martins, D., Tillack, A. F., & Forli, S. (2021). AutoDock Vina 1.2.0: New docking methods, expanded force field, and Python bindings. *Journal of Chemical Information and Modeling*, 61(8), 3891-3898. https://doi.org/10.1021/acs.jcim.1c00203

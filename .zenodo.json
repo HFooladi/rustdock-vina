@@ -1,0 +1,59 @@
+{
+  "title": "rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking",
+  "description": "<p>rustdock-vina is a Rust reimplementation of the AutoDock Vina 1.2.7 molecular docking program: its scoring functions, its Monte Carlo search and its input and output formats. On the CASF-2016 and PoseBusters benchmark sets it scores crystal poses the same as Vina and docks about as accurately, and its output files can be read and rescored by Vina.</p><p>Key features:</p><ul><li>Vina and Vinardo scoring matching Vina 1.2.7, with the same atom typing, bond inference and torsional normalization</li><li>Vina's Monte Carlo search: independent chains, BFGS local optimization with analytic gradients, and RMSD clustering of binding modes, on precomputed per-atom-type affinity grids</li><li>Flexible receptor side chains (Vina's --flex), searched and scored as Vina does</li><li>Vina's command line and configuration files, so an existing Vina invocation runs unchanged; PDBQT output that Meeko and Vina read back</li><li>Batch virtual screening of many ligands into one box in parallel</li><li>Validated against AutoDock Vina 1.2.7: scoring parity, five-seed docking parity on CASF-2016 and PoseBusters, and DUDE-Z virtual-screening parity</li></ul>",
+  "creators": [
+    {
+      "name": "Fooladi, Hosein",
+      "orcid": "0000-0002-3124-2761",
+      "affiliation": "Department of Pharmaceutical Sciences, Division of Pharmaceutical Chemistry, Faculty of Life Sciences, University of Vienna, Josef-Holaubek-Platz 2, 1090 Vienna, Austria"
+    }
+  ],
+  "keywords": [
+    "molecular docking",
+    "AutoDock Vina",
+    "Vinardo",
+    "virtual screening",
+    "drug discovery",
+    "structure-based drug design",
+    "protein-ligand interaction",
+    "computational chemistry",
+    "bioinformatics",
+    "Rust"
+  ],
+  "license": "MIT",
+  "upload_type": "software",
+  "access_right": "open",
+  "programming_language": ["Rust"],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/HFooladi/rustdock-vina",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://crates.io/crates/rustdock-vina",
+      "relation": "isIdenticalTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://docs.rs/rustdock-vina",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-other",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.1021/acs.jcim.1c00203",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1002/jcc.21334",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ]
+}
