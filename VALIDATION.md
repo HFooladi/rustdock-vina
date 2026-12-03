@@ -15,7 +15,7 @@ property of the function, not of this implementation.
 
 | Check | Result |
 |---|---|
-| Crystal-pose rescoring, 713 CASF-2016 + PoseBusters complexes | intermolecular energy and affinity agree with Vina to median 0.00, **max 0.02 kcal/mol** |
+| Crystal-pose rescoring, 704 CASF-2016 + PoseBusters complexes, Vina and Vinardo scoring | intermolecular energy and affinity agree with Vina to median 0.00, **max 0.03 kcal/mol** (affinity max 0.02) |
 | `tests/parity.rs`, 20 PoseBusters complexes + 10 with Meeko flexible side chains | every term (gauss1, gauss2, repulsion, hydrophobic, H-bond, torsional, intramolecular, unbound) within **0.011 kcal/mol** of golden values taken from Vina 1.2.7 |
 | Ligand internal energy, 9 Vina poses of `5S8I_2LY` | within **0.0003 kcal/mol** |
 | Vina's two RMSD measures, 18 values from Vina's own output remarks | reproduced within **0.0006 Å** (PDBQT's three decimals) |

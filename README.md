@@ -123,13 +123,14 @@ complexes. Single-seed reports (seed 42) with every complex are also in
 `benchmark/parity/` (`PARITY_full.md` and so on).
 
 - **Scoring.** For all 704 crystal poses that Vina could read, rustdock's
-  score is within 0.03 kcal/mol of Vina's, with either scoring function.
+  score is within 0.03 kcal/mol of Vina's, with either scoring function
+  (affinity within 0.02).
 - **Search.** Top-1 success is the same as Vina's to within about 1.5
   percentage points on every set, with both scoring functions and with
   flexible side chains; every 95% CI includes zero. On CASF-2016 with Vina
-  scoring the rates are equal (53.3%), but on the 280 complexes Vina can
-  dock rustdock is 1.1 points lower, a gap at the edge of chance (Wilcoxon
-  p = 0.02, CI −2.6 to +0.3) that PoseBusters does not show. The docks only
+  scoring rustdock is 1.1 points lower (53.1% against 54.3%), a gap at the
+  edge of chance (Wilcoxon p = 0.02, CI −2.6 to +0.3) that PoseBusters does
+  not show. The docks only
   one program solves split both ways: on CASF-2016, 39 for Vina and 23 for
   rustdock; on PoseBusters, 70 and 76; together, 109 and 99. In most of them
   the loser's top pose scores worse than the winner's, so its search missed
@@ -141,8 +142,6 @@ complexes. Single-seed reports (seed 42) with every complex are also in
   each atom's energy against the receptor at 1.5 kcal/mol, the default in
   Vina's `monte_carlo.h`, where Vina 1.2.7's docking sets it to 10. With the
   cap at 10 the edge is gone.
-- **Errors.** Vina rejects receptors containing As, Xe, Mo or B; rustdock
-  docks them.
 - **Output.** Vina reads rustdock's output files. It rescores the top pose
   at a median 0.002–0.004 kcal/mol from the affinity rustdock reports, and
   at most 0.019.
@@ -185,12 +184,23 @@ complexes. Single-seed reports (seed 42) with every complex are also in
 
 ## Installation
 
-### Prerequisites
+### Prebuilt binaries
 
-- Rust 1.70 or later
-- Cargo (Rust's package manager)
+Download the `rustdock` binary for Linux (x86_64), macOS (Intel or Apple
+Silicon) or Windows from the
+[latest release](https://github.com/HFooladi/rustdock-vina/releases/latest),
+unpack it, and put it on your `PATH`. No Rust toolchain is needed.
+
+### From crates.io
+
+```bash
+cargo install rustdock-vina
+```
 
 ### Building from source
+
+Requires Rust 1.70 or later.
+
 
 ```bash
 git clone https://github.com/HFooladi/rustdock-vina
