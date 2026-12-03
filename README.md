@@ -1,5 +1,7 @@
 # Rustdock-Vina
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783702.svg)](https://doi.org/10.5281/zenodo.24783702)
+
 A Rust implementation of [AutoDock Vina](https://vina.scripps.edu/) for molecular docking.
 
 rustdock-vina reimplements AutoDock Vina 1.2.7's scoring and search. On the
@@ -396,19 +398,22 @@ If you use rustdock-vina in your research, please cite it using the metadata in
 
 ```bibtex
 @software{rustdock_vina,
-  author  = {Fooladi, Hosein},
-  title   = {rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking},
-  year    = {2026},
-  version = {0.5.0},
-  url     = {https://github.com/HFooladi/rustdock-vina}
+  author    = {Fooladi, Hosein},
+  title     = {rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24783702},
+  url       = {https://doi.org/10.5281/zenodo.24783702}
 }
 ```
 
 Or in text format:
 
-> Fooladi, H. (2026). rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking (Version 0.5.0). https://github.com/HFooladi/rustdock-vina
+> Fooladi, H. (2026). rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking. Zenodo. https://doi.org/10.5281/zenodo.24783702
 
-Every release is archived on Zenodo, which gives it a DOI. Please also cite
+This DOI always resolves to the latest release. To cite a specific version,
+use the version DOI listed on the
+[Zenodo record](https://doi.org/10.5281/zenodo.24783702). Please also cite
 AutoDock Vina itself (see [Acknowledgments](#acknowledgments)).
 
 ## License

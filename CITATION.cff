@@ -30,6 +30,14 @@ keywords:
   - rust
 license: MIT
 version: 0.5.0
+doi: "10.5281/zenodo.24783702"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24783702"
+    description: "Concept DOI (all versions; resolves to the latest release)"
+  - type: doi
+    value: "10.5281/zenodo.24783703"
+    description: "Version DOI for rustdock-vina v0.5.0"
 date-released: "2026-12-03"
 references:
   - type: article
