@@ -37,30 +37,41 @@ heavy-atom RMSD of the crystal ligand. Rates are mean ± standard deviation
 over the seeds; a failed dock counts as a miss. The harness and the full
 per-complex reports are in [`benchmark/parity/`](benchmark/parity/).
 
+[`VALIDATION.md`](VALIDATION.md) collects everything that has been checked —
+scoring exactness, docking and screening parity, reproducibility, input
+handling, the known deviations from Vina, and what is *not* validated.
+
+Five CASF-2016 and four PoseBusters complexes are left out of every number
+below, and named in each report: their prepared receptor
+holds an atom type AutoDock has no parameters for (`As`, `B`, `Mo`, `Xe`), so
+Vina 1.2.7 refuses the file, and since v0.5.0 rustdock refuses it too. The
+only way to report a result for them is to score such an atom as something
+it is not, which earlier rustdock releases did.
+
 **Vina scoring** ([CASF-2016](benchmark/parity/PARITY_full_seeds.md),
 [PoseBusters](benchmark/parity/PARITY_posebusters_seeds.md))
 
-| | CASF-2016 (285): Vina | CASF-2016: rustdock | PoseBusters (428): Vina | PoseBusters: rustdock |
+| | CASF-2016 (280): Vina | CASF-2016: rustdock | PoseBusters (424): Vina | PoseBusters: rustdock |
 |---|---|---|---|---|
-| Docked without error | 280 | 285 | 424 | 428 |
-| Top-1 success (< 2 Å, %) | 53.3 ± 0.7 | 53.3 ± 0.8 | 54.7 ± 0.8 | 55.7 ± 0.7 |
-| Any-mode success (< 2 Å, %) | 78.2 ± 0.7 | 77.6 ± 1.6 | 77.6 ± 1.4 | 78.6 ± 0.5 |
-| Median top-1 RMSD (Å) | 1.65 | 1.74 | 1.77 | 1.76 |
-| Top-1 PoseBusters-valid (%) | 90.7 | 92.6 | 93.4 | 94.2 |
-| Median wall time (s) | 4.0 | 3.1 | 5.3 | 4.5 |
+| Docked without error (%) | 100.0 | 100.0 | 100.0 | 100.0 |
+| Top-1 success (< 2 Å, %) | 54.3 ± 0.7 | 53.1 ± 0.9 | 55.2 ± 0.8 | 55.5 ± 0.8 |
+| Any-mode success (< 2 Å, %) | 79.6 ± 0.7 | 77.6 ± 1.6 | 78.3 ± 1.4 | 78.6 ± 0.5 |
+| Median top-1 RMSD (Å) | 1.65 | 1.75 | 1.77 | 1.76 |
+| Top-1 PoseBusters-valid (%) | 92.3 | 92.5 | 94.2 | 94.1 |
+| Median wall time (s) | 4.1 | 3.1 | 5.4 | 4.5 |
 | Paired top-1 difference, rustdock − Vina (95% CI) | | −1.1 pp (−2.6 to +0.3) | | +0.3 pp (−1.0 to +1.6) |
 
 **Vinardo scoring** ([CASF-2016](benchmark/parity/PARITY_full_vinardo_seeds.md),
 [PoseBusters](benchmark/parity/PARITY_posebusters_vinardo_seeds.md))
 
-| | CASF-2016 (285): Vina | CASF-2016: rustdock | PoseBusters (428): Vina | PoseBusters: rustdock |
+| | CASF-2016 (280): Vina | CASF-2016: rustdock | PoseBusters (424): Vina | PoseBusters: rustdock |
 |---|---|---|---|---|
-| Docked without error | 280 | 285 | 424 | 428 |
-| Top-1 success (< 2 Å, %) | 51.5 ± 1.1 | 52.9 ± 1.2 | 49.3 ± 0.6 | 49.5 ± 0.8 |
-| Any-mode success (< 2 Å, %) | 72.2 ± 2.8 | 73.5 ± 0.9 | 71.2 ± 0.9 | 70.6 ± 0.6 |
-| Median top-1 RMSD (Å) | 1.84 | 1.82 | 2.01 | 2.04 |
-| Top-1 PoseBusters-valid (%) | 90.8 | 92.0 | 92.8 | 93.1 |
-| Median wall time (s) | 4.3 | 3.6 | 5.7 | 4.8 |
+| Docked without error (%) | 100.0 | 100.0 | 100.0 | 100.0 |
+| Top-1 success (< 2 Å, %) | 52.4 ± 1.1 | 53.2 ± 1.1 | 49.8 ± 0.6 | 49.5 ± 0.8 |
+| Any-mode success (< 2 Å, %) | 73.5 ± 2.9 | 73.6 ± 1.1 | 71.8 ± 0.9 | 70.5 ± 0.7 |
+| Median top-1 RMSD (Å) | 1.84 | 1.81 | 2.01 | 2.04 |
+| Top-1 PoseBusters-valid (%) | 92.4 | 91.9 | 93.7 | 93.1 |
+| Median wall time (s) | 4.4 | 3.5 | 5.8 | 4.7 |
 | Paired top-1 difference, rustdock − Vina (95% CI) | | +0.8 pp (−0.5 to +2.1) | | −0.3 pp (−1.5 to +0.8) |
 
 **Flexible side chains, Vina scoring** ([CASF-2016](benchmark/parity/PARITY_full_flex_seeds.md))

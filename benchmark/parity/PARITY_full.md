@@ -1,14 +1,18 @@
 # Docking parity: rustdock-vina vs AutoDock Vina 1.2.7 (vina scoring)
 
-CASF-2016 core set, subset `full` (285 complexes). Identical inputs for both: Meeko-prepared ligand from an RDKit conformer, Open Babel receptor, box = crystal ligand extent + 10 A, exhaustiveness 8, 9 modes, seed 42, 16 CPUs. Success = top pose within 2 A heavy-atom RMSD (symmetry-aware) of the crystal ligand.
+CASF-2016 core set, subset `full` (280 complexes). Identical inputs for both: Meeko-prepared ligand from an RDKit conformer, Open Babel receptor, box = crystal ligand extent + 10 A, exhaustiveness 8, 9 modes, seed 42, 16 CPUs. Success = top pose within 2 A heavy-atom RMSD (symmetry-aware) of the crystal ligand.
+
+Docked on 2026-10-31 with rustdock at commit `9d76d73` (9d76d73, between v0.3.0 and v0.4.0) against AutoDock Vina 1.2.7. That build predates v0.4.0, so the per-complex rows below do not match today's binary: #27's intra-pair fix shifts the search trajectory. On a 120-complex sample re-docked with v0.5.0, top-1 success moves +1.7 pp on each set and about 5% of complexes change outcome in one direction or the other -- inside the seed-to-seed spread reported here, but the aggregate claim is what carries over, not the individual rows.
+
+5 complexes are left out of every number here: `4bkt` (As), `4w9c` (As), `4w9h` (As), `4w9i` (As), `4w9l` (As). Their prepared receptor holds an atom type AutoDock has no parameters for, so Vina 1.2.7 refuses the file and so does rustdock; scoring such an atom as something else would be the only way to report a result for them.
 
 | | AutoDock Vina | rustdock-vina |
 |---|---|---|
-| Docked without error | 280/285 | 285/285 |
-| Top-1 success (< 2 A) | 154/285 | 150/285 |
-| Any-mode success (< 2 A) | 226/285 | 219/285 |
-| Median top-1 RMSD (A) | 1.65 | 1.78 |
-| Top-1 PoseBusters-valid | 256/285 | 262/285 |
+| Docked without error | 280/280 | 280/280 |
+| Top-1 success (< 2 A) | 154/280 | 147/280 |
+| Any-mode success (< 2 A) | 226/280 | 215/280 |
+| Median top-1 RMSD (A) | 1.65 | 1.79 |
+| Top-1 PoseBusters-valid | 256/280 | 257/280 |
 | Median wall time (s) | 4.0 | 3.1 |
 
 Crystal-pose rescoring, rustdock minus Vina:
@@ -16,7 +20,7 @@ Crystal-pose rescoring, rustdock minus Vina:
 - intermolecular energy (scoring function alone): median -0.00, median |diff| 0.00, max |diff| 0.02 kcal/mol
 - affinity (with torsional normalization): median -0.00, median |diff| 0.00, max |diff| 0.01 kcal/mol
 
-Output round trip: Vina read rustdock's top pose from its output file in 280/285 complexes; its score differs from rustdock's reported affinity by median 0.003, max 0.017 kcal/mol.
+Output round trip: Vina read rustdock's top pose from its output file in 280/280 complexes; its score differs from rustdock's reported affinity by median 0.003, max 0.017 kcal/mol.
 
 | Code | Heavy | Rot | Vina RMSD | Rust RMSD | Vina best | Rust best | Vina aff | Rust aff | Xtal inter Vina | Xtal inter Rust | Vina PB | Rust PB | Vina s | Rust s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -231,7 +235,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 280/285
 | 4agn | 24 | 9 | 1.58 | 1.63 | 1.58 | 1.63 | -5.92 | -5.90 | -7.92 | -7.92 | yes | yes | 6.1 | 4.7 |
 | 4agp | 30 | 10 | 1.85 | 1.85 | 1.85 | 1.85 | -6.23 | -6.32 | -9.52 | -9.52 | yes | yes | 10.0 | 10.1 |
 | 4agq | 30 | 10 | 1.89 | 1.87 | 1.08 | 1.47 | -6.73 | -6.63 | -9.86 | -9.86 | yes | yes | 10.0 | 8.5 |
-| 4bkt | 19 | 6 | - | 0.78 | - | 0.78 | - | -6.28 | - | -7.31 | - | yes | 0.0 | 2.2 |
 | 4cig | 37 | 13 | 5.79 | 0.44 | 0.85 | 0.44 | -7.97 | -7.72 | -12.05 | -12.05 | yes | yes | 13.8 | 12.4 |
 | 4ciw | 15 | 7 | 1.26 | 1.27 | 1.26 | 0.59 | -8.14 | -8.16 | -9.73 | -9.73 | yes | yes | 2.6 | 2.3 |
 | 4cr9 | 13 | 3 | 4.81 | 4.80 | 0.79 | 0.80 | -6.94 | -6.93 | -6.61 | -6.61 | yes | yes | 1.2 | 0.8 |
@@ -293,10 +296,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 280/285
 | 4twp | 28 | 6 | 0.71 | 4.54 | 0.71 | 4.54 | -10.67 | -9.38 | -11.76 | -11.76 | yes | no | 9.7 | 6.9 |
 | 4ty7 | 35 | 9 | 9.32 | 9.33 | 5.27 | 3.47 | -9.59 | -9.57 | -13.84 | -13.86 | yes | yes | 11.9 | 10.4 |
 | 4u4s | 14 | 2 | 0.96 | 3.37 | 0.96 | 0.97 | -6.16 | -6.17 | -5.83 | -5.83 | yes | yes | 1.1 | 0.7 |
-| 4w9c | 28 | 6 | - | 0.99 | - | 0.99 | - | -7.12 | - | -9.52 | - | yes | 0.0 | 6.2 |
-| 4w9h | 33 | 9 | - | 1.53 | - | 1.53 | - | -7.55 | - | -10.90 | - | yes | 0.0 | 8.7 |
-| 4w9i | 33 | 9 | - | 2.04 | - | 2.04 | - | -7.86 | - | -10.28 | - | yes | 0.0 | 9.3 |
-| 4w9l | 41 | 11 | - | 2.83 | - | 1.28 | - | -8.80 | - | -12.38 | - | yes | 0.0 | 18.1 |
 | 4wiv | 27 | 5 | 3.98 | 4.00 | 0.59 | 0.58 | -8.38 | -8.38 | -9.45 | -9.46 | yes | yes | 3.6 | 2.8 |
 | 4x6p | 40 | 9 | 9.46 | 9.63 | 9.30 | 8.91 | -9.92 | -9.61 | -15.43 | -15.43 | no | no | 15.1 | 14.0 |
 | 5a7b | 31 | 10 | 1.94 | 3.69 | 1.94 | 1.64 | -7.01 | -6.78 | -10.26 | -10.26 | yes | yes | 10.0 | 10.3 |
@@ -305,19 +304,6 @@ Output round trip: Vina read rustdock's top pose from its output file in 280/285
 | 5c2h | 31 | 11 | 1.92 | 1.98 | 1.92 | 1.98 | -10.00 | -10.02 | -14.11 | -14.11 | yes | yes | 9.2 | 8.3 |
 | 5dwr | 32 | 6 | 1.08 | 1.03 | 1.08 | 1.03 | -10.68 | -10.73 | -13.27 | -13.27 | yes | yes | 7.6 | 6.0 |
 | 5tmn | 32 | 17 | 2.20 | 2.75 | 2.20 | 1.78 | -8.34 | -8.68 | -12.15 | -12.14 | no | yes | 11.9 | 11.7 |
-
-## Errors
-
-- `4bkt` vina_error: PDBQT parsing error: Atom type As is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM    868 AS   CAS A  89      -8.369  -7.891  48.018  0.00  0.00    +0.000 As
-- `4w9c` vina_error: PDBQT parsing error: Atom type As is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM    607 AS   CAS A  60      35.465  66.438  39.194  0.00  0.00    +0.000 As
-- `4w9h` vina_error: PDBQT parsing error: Atom type As is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM    607 AS   CAS A  60      35.264  65.963  39.022  0.00  0.00    +0.000 As
-- `4w9i` vina_error: PDBQT parsing error: Atom type As is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM    607 AS   CAS A  60      35.177  66.386  39.000  0.00  0.00    +0.000 As
-- `4w9l` vina_error: PDBQT parsing error: Atom type As is not a valid AutoDock type (atom types are case-sensitive).
- > ATOM    607 AS   CAS A  60      35.019  67.222  38.853  0.00  0.00    +0.000 As
 
 ## PoseBusters failures (top pose)
 

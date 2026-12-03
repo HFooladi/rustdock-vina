@@ -1,15 +1,17 @@
 # Docking parity over 5 seeds: rustdock-vina vs AutoDock Vina 1.2.7 (vina scoring)
 
-CASF-2016 core set, subset `full` (285 complexes), docked with seeds 42, 1, 2, 3, 4; otherwise the protocol of the single-seed report. Rates are over all 285 complexes, as mean ± standard deviation over the seeds.
+CASF-2016 core set, subset `full` (280 complexes), docked with seeds 42, 1, 2, 3, 4; otherwise the protocol of the single-seed report. Rates are over all 280 complexes, as mean ± standard deviation over the seeds.
+
+Docked on 2026-10-31 with rustdock at commit `9d76d73` (9d76d73, between v0.3.0 and v0.4.0) against AutoDock Vina 1.2.7. That build predates v0.4.0, so the per-complex rows below do not match today's binary: #27's intra-pair fix shifts the search trajectory. On a 120-complex sample re-docked with v0.5.0, top-1 success moves +1.7 pp on each set and about 5% of complexes change outcome in one direction or the other -- inside the seed-to-seed spread reported here, but the aggregate claim is what carries over, not the individual rows.
 
 | | AutoDock Vina | rustdock-vina |
 |---|---|---|
-| Docked without error (%) | 98.2 ± 0.0 | 100.0 ± 0.0 |
-| Top-1 success (< 2 A, %) | 53.3 ± 0.7 | 53.3 ± 0.8 |
-| Any-mode success (< 2 A, %) | 78.2 ± 0.7 | 77.6 ± 1.6 |
-| Median top-1 RMSD (A) | 1.65 ± 0.06 | 1.74 ± 0.05 |
-| Top-1 PoseBusters-valid (%) | 90.7 ± 0.6 | 92.6 ± 0.8 |
-| Median wall time (s) | 4.0 ± 0.0 | 3.1 ± 0.0 |
+| Docked without error (%) | 100.0 ± 0.0 | 100.0 ± 0.0 |
+| Top-1 success (< 2 A, %) | 54.3 ± 0.7 | 53.1 ± 0.9 |
+| Any-mode success (< 2 A, %) | 79.6 ± 0.7 | 77.6 ± 1.6 |
+| Median top-1 RMSD (A) | 1.65 ± 0.06 | 1.75 ± 0.04 |
+| Top-1 PoseBusters-valid (%) | 92.3 ± 0.6 | 92.5 ± 0.8 |
+| Median wall time (s) | 4.1 ± 0.1 | 3.1 ± 0.1 |
 | Complexes whose top-1 outcome changes with the seed | 28 | 19 |
 
 ## Paired comparison (280 complexes both docked with every seed)
@@ -23,8 +25,8 @@ Top-1 successes, and McNemar's exact test on the complexes only one tool solved 
 
 | Seed | Vina | rustdock | Only Vina | Only rustdock | McNemar p |
 |---|---|---|---|---|---|
-| 42 | 154/285 | 150/285 | 9 | 5 | 0.42 |
-| 1 | 153/285 | 153/285 | 6 | 6 | 1.00 |
-| 2 | 151/285 | 155/285 | 6 | 10 | 0.45 |
-| 3 | 153/285 | 152/285 | 9 | 8 | 1.00 |
-| 4 | 149/285 | 149/285 | 9 | 9 | 1.00 |
+| 42 | 154/280 | 147/280 | 9 | 2 | 0.07 |
+| 1 | 153/280 | 150/280 | 6 | 3 | 0.51 |
+| 2 | 151/280 | 152/280 | 6 | 7 | 1.00 |
+| 3 | 153/280 | 149/280 | 9 | 5 | 0.42 |
+| 4 | 149/280 | 146/280 | 9 | 6 | 0.61 |
