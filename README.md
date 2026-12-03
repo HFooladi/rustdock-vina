@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HFooladi/rustdock-vina/main/assets/rustdock-vina_banner.png" alt="rustdock-vina: AutoDock Vina 1.2.7 reimplemented in Rust" width="100%">
+</p>
+
 # Rustdock-Vina
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783702.svg)](https://doi.org/10.5281/zenodo.24783702)
