@@ -1,0 +1,66 @@
+cff-version: 1.2.0
+title: "rustdock-vina: A Rust Implementation of AutoDock Vina for Molecular Docking"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - given-names: Hosein
+    family-names: Fooladi
+    email: fooladi.hosein@gmail.com
+    orcid: "https://orcid.org/0000-0002-3124-2761"
+    affiliation: "Department of Pharmaceutical Sciences, Division of Pharmaceutical Chemistry, Faculty of Life Sciences, University of Vienna, Josef-Holaubek-Platz 2, 1090 Vienna, Austria"
+repository-code: "https://github.com/HFooladi/rustdock-vina"
+url: "https://docs.rs/rustdock-vina"
+abstract: >-
+  rustdock-vina is a Rust reimplementation of the AutoDock Vina
+  1.2.7 molecular docking program: Vina and Vinardo scoring, Vina's
+  Monte Carlo search with BFGS local optimization on precomputed
+  affinity grids, flexible receptor side chains, and Vina's command
+  line, configuration files and PDBQT input and output. It is
+  validated against AutoDock Vina 1.2.7 on the CASF-2016 and
+  PoseBusters docking benchmarks and on DUDE-Z virtual screening.
+keywords:
+  - molecular-docking
+  - autodock-vina
+  - vinardo
+  - virtual-screening
+  - drug-discovery
+  - structure-based-drug-design
+  - computational-chemistry
+  - bioinformatics
+  - rust
+license: MIT
+version: 0.5.0
+date-released: "2026-12-03"
+references:
+  - type: article
+    title: "AutoDock Vina 1.2.0: New Docking Methods, Expanded Force Field, and Python Bindings"
+    authors:
+      - family-names: Eberhardt
+        given-names: Jerome
+      - family-names: Santos-Martins
+        given-names: Diogo
+      - family-names: Tillack
+        given-names: Andreas F.
+      - family-names: Forli
+        given-names: Stefano
+    journal: "Journal of Chemical Information and Modeling"
+    volume: 61
+    issue: 8
+    start: 3891
+    end: 3898
+    year: 2021
+    doi: "10.1021/acs.jcim.1c00203"
+  - type: article
+    title: "AutoDock Vina: improving the speed and accuracy of docking with a new scoring function, efficient optimization, and multithreading"
+    authors:
+      - family-names: Trott
+        given-names: Oleg
+      - family-names: Olson
+        given-names: Arthur J.
+    journal: "Journal of Computational Chemistry"
+    volume: 31
+    issue: 2
+    start: 455
+    end: 461
+    year: 2010
+    doi: "10.1002/jcc.21334"

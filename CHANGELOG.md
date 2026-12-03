@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
 ### Added
+- Zenodo archiving and citation metadata (`.zenodo.json`, `CITATION.cff`):
+  each GitHub release now gets a DOI, and GitHub offers "Cite this
+  repository".
 - `VALIDATION.md`: what has been checked about rustdock and how -- scoring
   exactness, five-seed docking parity, DUDE-Z screening, reproducibility,
   input handling, the deliberate deviations from Vina, and what is *not*
